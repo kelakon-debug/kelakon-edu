@@ -52,6 +52,7 @@ function bersihkanSesiLokal_() {
 }
 
 function tampilkanKotakAuth_(bagian) {
+  const viewAuth = document.getElementById('view-auth');
   const landing = document.getElementById('landing-hero-section');
   const wrapper = document.getElementById('auth-card-wrapper');
   const loadingBox = document.getElementById('auth-loading');
@@ -59,6 +60,10 @@ function tampilkanKotakAuth_(bagian) {
   const formReg = document.getElementById('form-register-sso');
   const btnDaftarCepat = document.getElementById('btn-auth-daftar-cepat');
 
+  if (viewAuth) {
+    viewAuth.classList.remove('hidden-view', 'hidden');
+    viewAuth.style.display = 'block';
+  }
   if (landing) landing.classList.add('hidden');
   if (wrapper) wrapper.classList.remove('hidden');
   if (loadingBox) loadingBox.classList.toggle('hidden', bagian !== 'loading');
@@ -74,13 +79,23 @@ function kembaliKeLanding() {
   const viewAuth = document.getElementById('view-auth');
   const landing = document.getElementById('landing-hero-section');
   const wrapper = document.getElementById('auth-card-wrapper');
-  if (viewAuth) viewAuth.classList.remove('hidden-view');
+  if (viewAuth) {
+    viewAuth.classList.remove('hidden-view', 'hidden');
+    viewAuth.style.display = 'block';
+  }
   if (landing) landing.classList.remove('hidden');
   if (wrapper) wrapper.classList.add('hidden');
 }
 
 function bukaWorkspaceUtama() {
-  document.getElementById('view-auth').classList.add('hidden-view');
+  const viewAuth = document.getElementById('view-auth');
+  if (viewAuth) {
+    viewAuth.classList.add('hidden-view', 'hidden');
+    viewAuth.style.setProperty('display', 'none', 'important');
+  }
+  if (window.location.hash) {
+    history.replaceState(null, '', window.location.pathname);
+  }
   document.getElementById('view-lockscreen').classList.add('hidden-view');
   document.getElementById('app-sidebar').classList.remove('hidden-view');
   document.getElementById('app-main').classList.remove('hidden-view');

@@ -150,3 +150,10 @@ html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="te
   color: #be123c !important;
   border: 1px solid #fecdd3 !important;
 }
+/* =========================================================================
+   MEMASTIKAN LAYAR LANDING & LOGIN TERTUTUP PENUH SETELAH MASUK WORKSPACE
+   ========================================================================= */
+#view-auth.hidden-view,
+#view-auth.hidden {
+  display: none !important;
+}

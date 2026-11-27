@@ -11,7 +11,13 @@
       }
     </script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-  </head>
+<style>
+  #view-auth.hidden-view,
+  #view-auth.hidden {
+    display: none !important;
+  }
+</style>
+</head>
   <body class="bg-slate-50 text-slate-800 font-sans antialiased h-screen flex overflow-hidden">
   <!-- VIEW 0: LANDING PAGE & PORTAL OTORISASI SSO -->
 <div id="view-auth" class="fixed inset-0 z-[100] overflow-y-auto bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-300">
@@ -75,32 +81,36 @@
     </section>
 
     <!-- Bagian Fitur Utama -->
-    <section id="fitur-unggulan" class="px-6 md:px-12 py-12 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black mb-4">01</div>
-                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Manajemen Kuliah & Kanban Tugas</h3>
-                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Kelola mata kuliah per semester, jadwal mingguan, papan progres tugas, serta sinkronisasi tenggat waktu langsung ke Google Calendar pribadi.</p>
-              </div>
-              <div id="wellbeing-section" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center font-black mb-4">02</div>
-                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Digital Wellbeing & Anti-Burnout</h3>
-                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Dilengkapi Indikator Beban Akademik otomatis, Focus & Mindful Timer (Pomodoro 25/5), serta Check-in Kondisi Harian untuk menjaga ritme belajar.</p>
-              </div>
-              <div id="privasi-section" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black mb-4">03</div>
-                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Asisten Belajar AI & Privasi Drive</h3>
-                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Pecah tugas berat menjadi langkah kecil bersama Asisten AI, sementara seluruh berkas kuliah tersimpan aman di Google Drive pribadi Anda sendiri.</p>
-              </div>
-              <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
-                <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black mb-4">04</div>
-                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Smart Daily Digest WhatsApp</h3>
-                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Terima ringkasan jadwal kuliah dan prioritas tugas secara otomatis 1x sehari ke WhatsApp pribadi, dilengkapi pengaturan Quiet Hours agar bebas gangguan di jam istirahat.</p>
-              </div>
-            </div>
-        </div>
+<section id="fitur-unggulan" class="px-6 md:px-12 py-12 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-10">
+      <h2 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Dirancang untuk Ritme Kuliah yang Sehat</h2>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Semua kebutuhan perkuliahan dan keseimbangan mental dalam satu layar.</p>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+        <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black mb-4">01</div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Manajemen Kuliah & Kanban Tugas</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Kelola mata kuliah per semester, jadwal mingguan, papan progres tugas, serta sinkronisasi tenggat waktu langsung ke Google Calendar pribadi.</p>
       </div>
-    </section>
+      <div id="wellbeing-section" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center font-black mb-4">02</div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Digital Wellbeing & Anti-Burnout</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Dilengkapi Indikator Beban Akademik otomatis, Focus & Mindful Timer (Pomodoro 25/5), serta Check-in Kondisi Harian untuk menjaga ritme belajar.</p>
+      </div>
+      <div id="privasi-section" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+        <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black mb-4">03</div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Asisten Belajar AI & Privasi Drive</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Pecah tugas berat menjadi langkah kecil bersama Asisten AI, sementara seluruh berkas kuliah tersimpan aman di Google Drive pribadi Anda sendiri.</p>
+      </div>
+      <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black mb-4">04</div>
+        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Smart Daily Digest WhatsApp</h3>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Terima ringkasan jadwal kuliah dan prioritas tugas secara otomatis 1x sehari ke WhatsApp pribadi, dilengkapi pengaturan Quiet Hours agar bebas gangguan di jam istirahat.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
     <!-- Footer Landing Page -->
     <footer class="mt-auto py-6 px-6 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -189,9 +199,6 @@
           
           <p id="msg-pin-error" class="text-xs text-red-500 font-bold mb-4 hidden-view">PIN yang Anda masukkan salah!</p>
           
-          <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-all flex justify-center items-center">
-            Buka Kunci
-          </button>
         <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-all flex justify-center items-center">
         Buka Kunci
       </button>
@@ -359,7 +366,7 @@
               <div class="w-10 h-10 rounded-full bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-2 group-hover:scale-110 transition">
                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
               </div>
-              <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Tutor AI</span>
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Asisten AI</span>
            </button>
         </div>
 
@@ -945,7 +952,7 @@
           </div>
         </div>
       </div>
-      <!-- VIEW 7: TUTOR AI -->
+      
       <!-- VIEW 7: ASISTEN BELAJAR & PEMECAH TUGAS AI -->
    <div id="view-tutor" class="p-6 md:p-8 max-w-5xl mx-auto hidden-view">
      <header class="mb-8">
