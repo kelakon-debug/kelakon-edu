@@ -3,247 +3,472 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kelakon HQ - Admin Panel</title>
+  <title>Kelakon HQ — Executive Admin Console</title>
+  <link rel="stylesheet" href="../css/style.css">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+    }
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
     .hidden-view { display: none !important; }
   </style>
 </head>
-<body class="text-slate-800">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-300">
 
-  <!-- LAYAR 1: LOADING & PENJAGA GERBANG -->
-  <div id="view-loading" class="min-h-screen flex flex-col items-center justify-center bg-slate-50">
+  <!-- LAYAR 0: GERBANG LOGIN GOOGLE SSO KHUSUS ADMIN -->
+  <div id="view-login-admin" class="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-slate-950">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md p-8 sm:p-10 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 text-center">
+      <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/20">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+      </div>
+      <div class="inline-block px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold tracking-wider uppercase mb-2">
+        Restricted Command Console
+      </div>
+      <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Kelakon <span class="text-indigo-600 dark:text-indigo-400">HQ</span></h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 mb-7 leading-relaxed">
+        Masuk menggunakan akun Google yang terdaftar sebagai <b>Administrator</b> pada ekosistem Kelakon.edu.
+      </p>
+
+      <button type="button" id="btn-admin-google-login" onclick="mulaiLoginAdmin()" class="w-full py-3.5 px-5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-2xl shadow-lg shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+        <span>Verifikasi & Masuk Admin</span>
+      </button>
+      <p id="admin-login-status" class="text-xs text-slate-400 mt-4"></p>
+
+      <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
+        <a href="../index.html" class="text-xs font-semibold text-slate-500 hover:text-indigo-600 dark:text-slate-400 transition">
+          ← Kembali ke Portal Mahasiswa Kelakon.edu
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAYAR 1: LOADING VERIFIKASI OTORITAS -->
+  <div id="view-loading" class="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 hidden-view">
     <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
-    <h2 class="text-xl font-bold text-slate-800">Menghubungkan ke Kelakon HQ...</h2>
-    <p class="text-sm text-slate-500 mt-2">Memverifikasi otoritas Google SSO Anda.</p>
+    <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">Memverifikasi Otoritas Administrator...</h2>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Memeriksa hak akses pada Kelakon Gateway.</p>
   </div>
 
   <!-- LAYAR 2: AKSES DITOLAK -->
-  <div id="view-ditolak" class="min-h-screen flex flex-col items-center justify-center bg-slate-50 hidden-view px-6 text-center">
-    <div class="w-20 h-20 bg-red-100 text-red-600 rounded-full flex items-center justify-center mb-6 shadow-inner">
+  <div id="view-ditolak" class="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-950 hidden-view px-6 text-center">
+    <div class="w-20 h-20 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-full flex items-center justify-center mb-6 shadow-inner">
       <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
     </div>
-    <h2 class="text-3xl font-extrabold text-slate-800 mb-2">Akses Terkunci</h2>
-    <p id="pesan-error-teks" class="text-md text-red-600 font-medium max-w-md mx-auto"></p>
-    <a href="https://accounts.google.com/AccountChooser" class="mt-8 px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl transition">Ganti Akun Google</a>
+    <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white mb-2">Akses Administrator Ditolak</h2>
+    <p id="pesan-error-teks" class="text-sm text-red-600 dark:text-red-400 font-medium max-w-md mx-auto"></p>
+    <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <button type="button" onclick="mulaiLoginAdmin()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">
+        Ganti Akun Google
+      </button>
+      <a href="../index.html" class="px-5 py-2.5 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl transition">
+        Ke Portal Mahasiswa
+      </a>
+    </div>
   </div>
 
-  <!-- LAYAR 3: DASHBOARD ADMIN UTAMA (Awalnya Disembunyikan) -->
-  <div id="view-dashboard" class="hidden-view">
-    
-    <nav class="bg-indigo-700 text-white p-4 shadow-md flex justify-between items-center">
+  <!-- LAYAR 3: DASHBOARD ADMIN UTAMA -->
+  <div id="view-dashboard" class="hidden-view min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-indigo-700 dark:bg-slate-900 border-b border-indigo-600 dark:border-slate-800 text-white px-6 md:px-10 py-4 shadow-sm flex justify-between items-center sticky top-0 z-30">
       <div class="flex items-center space-x-3">
-        <div class="bg-white/20 p-2 rounded-lg">
+        <div class="bg-white/15 p-2 rounded-xl">
           <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
         </div>
         <div>
-          <h1 class="text-lg font-bold tracking-tight leading-tight">Kelakon HQ</h1>
-          <p id="sapaan-admin" class="text-xs text-indigo-200">Selamat datang, Admin</p>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight leading-tight">Kelakon HQ</h1>
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-500/50 border border-indigo-400/40">Admin</span>
+          </div>
+          <p id="sapaan-admin" class="text-xs text-indigo-200 dark:text-slate-400">Memuat identitas...</p>
         </div>
       </div>
-      <div class="text-sm font-medium bg-indigo-800 px-4 py-2 rounded-full border border-indigo-600 shadow-inner">
-        Admin Mode ⚡
+
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="toggleAdminDarkMode()" id="btn-admin-dark-mode" class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition" title="Ganti Tema">
+          <svg id="admin-icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+          <svg id="admin-icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        </button>
+        <button type="button" onclick="logoutAdmin()" class="px-3.5 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-600 text-white text-xs font-bold transition">
+          Keluar
+        </button>
       </div>
     </nav>
-    <!-- TAB NAVIGASI ADMIN -->
-    <div class="bg-white border-b border-slate-200 px-6 md:px-10 overflow-x-auto">
-      <div class="flex space-x-6 min-w-max">
-        <button onclick="gantiMenu('dashboard')" id="tab-dashboard" class="tab-btn py-4 text-sm font-bold text-indigo-600 border-b-2 border-indigo-600 transition">Radar Global</button>
-        <button onclick="gantiMenu('pengguna')" id="tab-pengguna" class="tab-btn py-4 text-sm font-bold text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition">Kelola Pengguna</button>
-        <button onclick="gantiMenu('broadcast')" id="tab-broadcast" class="tab-btn py-4 text-sm font-bold text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition">Pusat Broadcast</button>
-        <button onclick="gantiMenu('sistem')" id="tab-sistem" class="tab-btn py-4 text-sm font-bold text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition">Sistem & Database</button>
+
+    <!-- Tab Navigasi 5 Modul Admin -->
+    <div class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 md:px-10 overflow-x-auto">
+      <div class="flex space-x-6 min-w-max max-w-7xl mx-auto">
+        <button onclick="gantiMenu('dashboard')" id="tab-dashboard" class="tab-btn py-4 text-xs md:text-sm font-bold text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 dark:border-indigo-400 transition">Command Center</button>
+        <button onclick="gantiMenu('pengguna')" id="tab-pengguna" class="tab-btn py-4 text-xs md:text-sm font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 border-b-2 border-transparent transition">Manajemen Pengguna & PIN</button>
+        <button onclick="gantiMenu('broadcast')" id="tab-broadcast" class="tab-btn py-4 text-xs md:text-sm font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 border-b-2 border-transparent transition">Pusat Broadcast</button>
+        <button onclick="gantiMenu('sistem')" id="tab-sistem" class="tab-btn py-4 text-xs md:text-sm font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 border-b-2 border-transparent transition">Smart Digest & Kesehatan AI</button>
+        <button onclick="gantiMenu('events')" id="tab-events" class="tab-btn py-4 text-xs md:text-sm font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 border-b-2 border-transparent transition">Kurasi Penunjang Kuliah</button>
       </div>
     </div>
 
-    <main class="p-6 md:p-10 max-w-7xl mx-auto">
-      
-      <!-- ======================================= -->
-      <!-- 1. MENU DASHBOARD (RADAR GLOBAL)        -->
-      <!-- ======================================= -->
+    <main class="p-6 md:p-10 max-w-7xl w-full mx-auto flex-1">
+
+      <!-- ========================================================= -->
+      <!-- MODUL 1: COMMAND CENTER & ANALITIK GLOBAL                 -->
+      <!-- ========================================================= -->
       <div id="menu-dashboard">
-        <header class="mb-8 flex justify-between items-end">
+        <header class="mb-8 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
           <div>
-            <h2 class="text-2xl font-bold text-slate-800 tracking-tight">Radar Sistem Global</h2>
-            <p class="text-sm text-slate-500 mt-1">Status dan kapasitas ekosistem Kelakon.edu saat ini.</p>
+            <h2 class="text-2xl font-extrabold text-slate-800 dark:text-white tracking-tight">Executive Command Center</h2>
+            <p class="text-xs md:text-sm text-slate-500 dark:text-slate-400 mt-1">Ikhtisar adopsi platform, beban akademik agregat, dan dampak Digital Wellbeing.</p>
           </div>
-          <button onclick="muatDataStatistik()" class="text-sm bg-white hover:bg-slate-50 text-slate-600 font-semibold py-2 px-4 border border-slate-200 rounded-lg shadow-sm transition">
-            🔄 Segarkan Data
+          <button type="button" onclick="muatSemuaDataAdmin()" class="self-start sm:self-auto text-xs bg-white dark:bg-slate-800 hover:bg-slate-50 text-slate-700 dark:text-slate-200 font-bold py-2.5 px-4 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm transition">
+            Segarkan Data
           </button>
         </header>
 
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
-            <div class="text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Total User Aktif</div>
-            <div id="stat-aktif" class="text-4xl font-extrabold text-blue-600">--</div>
-          </div>
-          
-          <div class="bg-white p-6 rounded-2xl border border-orange-200 shadow-sm bg-orange-50/30">
-            <div class="text-xs font-bold text-orange-500 mb-1 uppercase tracking-wider">Antrean Registrasi</div>
-            <div id="stat-pending" class="text-4xl font-extrabold text-orange-600">--</div>
+        <!-- 4 Kartu Metrik Utama -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Total Pengguna Terdaftar</div>
+            <div id="stat-total-user" class="text-3xl font-black text-indigo-600 dark:text-indigo-400">--</div>
+            <p id="stat-user-aktif-sub" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-1.5">-- akun aktif</p>
           </div>
 
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Matkul Tercatat</div>
-            <div id="stat-matkul" class="text-4xl font-extrabold text-slate-700">--</div>
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Mata Kuliah & Tugas</div>
+            <div id="stat-matkul" class="text-3xl font-black text-slate-800 dark:text-white">--</div>
+            <p id="stat-tugas-rasio" class="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1.5">-- tugas selesai / -- total</p>
           </div>
 
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-            <div class="text-xs font-bold text-slate-400 mb-1 uppercase tracking-wider">Total Tugas User</div>
-            <div id="stat-tugas" class="text-4xl font-extrabold text-slate-700">--</div>
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Adopsi Smart Digest WA</div>
+            <div id="stat-digest-aktif" class="text-3xl font-black text-emerald-600 dark:text-emerald-400">--</div>
+            <p id="stat-digest-persen" class="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1.5">--% pengguna mengaktifkan</p>
+          </div>
+
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Agenda Kurasi Global</div>
+            <div id="stat-event-kurasi" class="text-3xl font-black text-amber-600 dark:text-amber-400">--</div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-1.5">Tayang di seluruh akun</p>
+          </div>
+        </div>
+
+        <!-- Baris Analitik Detail: Distribusi Jam Digest & Sebaran Kampus -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-white uppercase tracking-wider mb-1">Distribusi Jadwal Smart Daily Digest</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Preferensi jam pengiriman ringkasan WhatsApp harian oleh mahasiswa.</p>
+            <div id="distribusi-jam-container" class="space-y-3">
+              <div class="text-xs text-slate-400 animate-pulse">Memuat distribusi jadwal...</div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-white uppercase tracking-wider mb-1">Sebaran Institusi / Universitas</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5">Rekap asal kampus pengguna terdaftar (Zero-Access Drive terjaga).</p>
+            <div id="sebaran-univ-container" class="space-y-2.5 max-h-64 overflow-y-auto">
+              <div class="text-xs text-slate-400 animate-pulse">Memuat data institusi...</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- ======================================= -->
-      <!-- 2. MENU KELOLA PENGGUNA (TABEL)         -->
-      <!-- ======================================= -->
+      <!-- ========================================================= -->
+      <!-- MODUL 2: MANAJEMEN PENGGUNA & RESET PIN                   -->
+      <!-- ========================================================= -->
       <div id="menu-pengguna" class="hidden-view">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-10">
-          <div class="p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 dark:border-slate-700 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
             <div>
-              <h3 class="text-lg font-bold text-slate-800">Manajemen Pengguna</h3>
-              <p class="text-xs text-slate-500">Kelola akses, data, dan status pendaftar.</p>
+              <h3 class="text-lg font-bold text-slate-800 dark:text-white">Direktori & Moderasi Pengguna</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Kelola status akses, peran admin, pemantauan Smart Digest, serta reset PIN kunci layar.</p>
             </div>
-            <div class="w-full md:w-80 relative">
-              <input type="text" id="cari-user" onkeyup="filterTabel()" placeholder="Ketik nama atau email..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition">
-              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+              <select id="filter-status-user" onchange="filterTabel()" class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:border-indigo-500">
+                <option value="SEMUA">Semua Status</option>
+                <option value="AKTIF">AKTIF</option>
+                <option value="NONAKTIF">NONAKTIF</option>
+                <option value="DITOLAK">DITOLAK</option>
+              </select>
+              <input type="text" id="cari-user" onkeyup="filterTabel()" placeholder="Cari nama, email, kampus, WA..." class="w-full sm:w-72 px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs focus:outline-none focus:border-indigo-500 transition">
             </div>
           </div>
-          
+
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
-                  <th class="p-4 font-semibold">Nama & Email</th>
-                  <th class="p-4 font-semibold">WhatsApp</th>
-                  <th class="p-4 font-semibold">Status</th>
-                  <th class="p-4 font-semibold text-right">Aksi</th>
+                <tr class="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                  <th class="p-4 font-bold">Pengguna</th>
+                  <th class="p-4 font-bold">Akademik</th>
+                  <th class="p-4 font-bold">WhatsApp & Digest</th>
+                  <th class="p-4 font-bold">Aktivitas</th>
+                  <th class="p-4 font-bold">Status</th>
+                  <th class="p-4 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody id="tabel-body-user" class="divide-y divide-slate-100 text-sm">
-                <tr><td colspan="4" class="p-6 text-center text-slate-400 animate-pulse">Menarik data dari Database...</td></tr>
+              <tbody id="tabel-body-user" class="divide-y divide-slate-100 dark:divide-slate-700/60 text-xs md:text-sm">
+                <tr><td colspan="6" class="p-8 text-center text-slate-400 animate-pulse">Memuat direktori pengguna...</td></tr>
               </tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- ======================================= -->
-      <!-- 3. MENU PUSAT BROADCAST                 -->
-      <!-- ======================================= -->
+      <!-- ========================================================= -->
+      <!-- MODUL 3: PUSAT BROADCAST & KAMPANYE WELLBEING             -->
+      <!-- ========================================================= -->
       <div id="menu-broadcast" class="hidden-view">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-10 p-6 md:p-8">
-          <div class="mb-6 border-b border-slate-100 pb-4">
-            <h3 class="text-lg font-bold text-slate-800">Banner Pengumuman Global</h3>
-            <p class="text-xs text-slate-500">Teks ini akan muncul di Dashboard seluruh mahasiswa secara real-time.</p>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 md:p-8">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-6 border-b border-slate-100 dark:border-slate-700 pb-4">
+              <div>
+                <h3 class="text-lg font-bold text-slate-800 dark:text-white">Banner Pengumuman Global</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Tayang langsung di bagian atas Dashboard seluruh mahasiswa.</p>
+              </div>
+              <span id="bc-status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Memuat...</span>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Status Tayang Banner</label>
+                <select id="input-aktif-bc" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:outline-none focus:border-indigo-500">
+                  <option value="AKTIF">Tayangkan Banner di Dashboard Mahasiswa</option>
+                  <option value="NONAKTIF">Sembunyikan Banner</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Judul Pengumuman</label>
+                <input type="text" id="input-judul-bc" placeholder="Misal: Pekan UTS — Jaga Ritme Belajar & Aktifkan Quiet Hours" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Isi Pesan</label>
+                <textarea id="input-pesan-bc" rows="4" placeholder="Tulis pesan informasi atau pengingat kesehatan mental mahasiswa..." class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500"></textarea>
+              </div>
+
+              <div class="pt-2">
+                <button type="button" id="btn-simpan-bc" onclick="prosesSimpanBroadcast()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs md:text-sm font-bold rounded-xl shadow-sm transition">
+                  Simpan & Terapkan Pengumuman
+                </button>
+              </div>
+            </div>
           </div>
-          
-          <div class="space-y-5 max-w-2xl">
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">Judul Banner</label>
-              <input type="text" id="input-judul-bc" placeholder="Misal: Info Penting KRS!" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition">
-            </div>
-            <div>
-              <label class="block text-sm font-semibold text-slate-700 mb-1">Isi Pengumuman</label>
-              <textarea id="input-pesan-bc" rows="3" placeholder="Tulis detail pengumuman di sini..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
-            </div>
-            
-            <div class="pt-3">
-              <button id="btn-simpan-bc" onclick="prosesSimpanBroadcast()" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition shadow-sm flex items-center gap-2">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
-                Publikasikan Banner
-              </button>
-            </div>
+
+          <!-- Preset Template Digital Wellbeing -->
+          <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-4 self-start">
+            <h4 class="text-sm font-bold text-slate-800 dark:text-white uppercase tracking-wider">Template Cepat (1-Klik)</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Gunakan draf siap pakai untuk kampanye Digital Wellbeing atau info teknis.</p>
+
+            <button type="button" onclick="pakaiPresetBroadcast('uts')" class="w-full text-left p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-900/20 hover:bg-indigo-100/70 border border-indigo-100 dark:border-indigo-800/50 transition">
+              <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Kampanye Anti-Burnout UTS</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Ingatkan mahasiswa memakai Focus Timer 25m & Asisten AI.</div>
+            </button>
+
+            <button type="button" onclick="pakaiPresetBroadcast('digest')" class="w-full text-left p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-900/20 hover:bg-emerald-100/70 border border-emerald-100 dark:border-emerald-800/50 transition">
+              <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">Aktivasi Smart Daily Digest WA</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Ajakan melengkapi nomor WA & Quiet Hours di Profil Saya.</div>
+            </button>
+
+            <button type="button" onclick="pakaiPresetBroadcast('maintenance')" class="w-full text-left p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-900/20 hover:bg-amber-100/70 border border-amber-100 dark:border-amber-800/50 transition">
+              <div class="text-xs font-bold text-amber-700 dark:text-amber-300">Pembaruan Fitur Kelakon.edu</div>
+              <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Pemberitahuan rilis fitur baru dan sinkronisasi kalender.</div>
+            </button>
           </div>
         </div>
       </div>
 
-     <!-- ======================================= -->
-      <!-- 4. MENU KESEHATAN SISTEM                -->
-      <!-- ======================================= -->
-      <div id="menu-sistem" class="hidden-view">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 md:p-8 mb-10 max-w-3xl">
-          <div class="flex justify-between items-start mb-6 border-b border-slate-100 pb-4">
+      <!-- ========================================================= -->
+      <!-- MODUL 4: SMART DIGEST WHATSAPP & KESEHATAN AI             -->
+      <!-- ========================================================= -->
+      <div id="menu-sistem" class="hidden-view space-y-6">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 md:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-100 dark:border-slate-700 pb-4">
             <div>
-              <h3 class="text-lg font-bold text-slate-800">Kesehatan Database</h3>
-              <p class="text-xs text-slate-500">Pantau beban baris data untuk mencegah lemot atau timeout.</p>
+              <h3 class="text-lg font-bold text-slate-800 dark:text-white">Monitor Kesehatan API & Gateway</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Uji konektivitas langsung ke Database, Gemini 2.5 Flash AI, dan perangkat WhatsApp Fonnte.</p>
             </div>
-            <button onclick="muatDataKesehatan()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold py-2.5 px-5 rounded-xl transition shadow-sm">
-              Mulai Pindai
+            <button type="button" id="btn-cek-kesehatan" onclick="jalankanPindaiSistem()" class="self-start sm:self-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition">
+              Pindai Kesehatan Sistem
             </button>
           </div>
 
-          <div class="mb-2 flex justify-between items-center text-sm mt-8">
-            <span class="font-bold text-slate-700">Beban Kapasitas (Batas Aman: 50.000 Data)</span>
-            <span id="teks-kesehatan-persen" class="font-extrabold text-slate-400">0%</span>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <!-- Kartu DB API -->
+            <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500 uppercase">Kelakon DB API</span>
+                <span id="health-db-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Menunggu</span>
+              </div>
+              <p id="health-db-status" class="text-sm font-bold text-slate-800 dark:text-slate-100">Belum dipindai</p>
+            </div>
+
+            <!-- Kartu Gemini AI -->
+            <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500 uppercase">Gemini 2.5 Flash AI</span>
+                <span id="health-gemini-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Menunggu</span>
+              </div>
+              <p id="health-gemini-status" class="text-sm font-bold text-slate-800 dark:text-slate-100">Belum dipindai</p>
+            </div>
+
+            <!-- Kartu Fonnte WA -->
+            <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-500 uppercase">Fonnte WhatsApp Bot</span>
+                <span id="health-fonnte-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Menunggu</span>
+              </div>
+              <p id="health-fonnte-status" class="text-sm font-bold text-slate-800 dark:text-slate-100">Belum dipindai</p>
+              <p id="health-fonnte-kuota" class="text-xs text-slate-500 mt-1">Kuota pesan: -</p>
+            </div>
           </div>
-          
-          <div class="w-full bg-slate-100 rounded-full h-3 mb-2 overflow-hidden shadow-inner">
-            <div id="bar-kesehatan" class="bg-indigo-500 h-3 rounded-full transition-all duration-1000" style="width: 0%"></div>
+        </div>
+
+        <!-- Uji Kirim Manual Smart Digest WA -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 md:p-8 max-w-2xl">
+          <h3 class="text-base font-bold text-slate-800 dark:text-white mb-1">Uji Kirim Pesan Smart Daily Digest</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Kirim pesan pengujian format notifikasi WhatsApp ke nomor tujuan untuk memastikan bot pengirim aktif.</p>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="input-test-wa" placeholder="Masukkan nomor WA uji coba (misal: 0838...)" class="flex-1 px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-emerald-500">
+            <button type="button" id="btn-test-wa" onclick="prosesTestKirimWa()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition">
+              Kirim Uji Coba WA
+            </button>
           </div>
-          <p id="teks-kesehatan-detail" class="text-xs text-slate-500 text-right">Tekan 'Mulai Pindai' untuk mengecek status terbaru.</p>
+        </div>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- MODUL 5: KURASI PENUNJANG KULIAH (EVENT GLOBAL)           -->
+      <!-- ========================================================= -->
+      <div id="menu-events" class="hidden-view space-y-6">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 md:p-8">
+          <div class="mb-6 border-b border-slate-100 dark:border-slate-700 pb-4">
+            <h3 class="text-lg font-bold text-slate-800 dark:text-white">Publikasikan Agenda Penunjang Kuliah (Global)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Informasi seminar, kompetisi, atau beasiswa yang ditambahkan di sini otomatis muncul di menu Penunjang Kuliah semua mahasiswa.</p>
+          </div>
+
+          <form id="form-event-kurasi" onsubmit="prosesTambahEventKurasi(event)" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="md:col-span-2">
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Nama Kegiatan / Lomba / Seminar</label>
+                <input type="text" id="kurasi-nama" required placeholder="Misal: Kompetisi Inovasi Digital Mahasiswa Nasional 2026" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Kategori</label>
+                <select id="kurasi-kategori" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+                  <option value="Seminar">Seminar / Webinar</option>
+                  <option value="Lomba">Lomba / Kompetisi</option>
+                  <option value="Organisasi">Organisasi / Beasiswa</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Tanggal Mulai</label>
+                <input type="date" id="kurasi-tanggal" required class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Tanggal Selesai (Opsional)</label>
+                <input type="date" id="kurasi-tanggal-selesai" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Waktu & Tempat</label>
+                <input type="text" id="kurasi-waktu-tempat" required placeholder="09:00 WIB, Daring / Zoom" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Tautan Pendaftaran</label>
+                <input type="url" id="kurasi-link" placeholder="https://..." class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-indigo-500">
+              </div>
+            </div>
+
+            <div class="pt-2">
+              <button type="submit" id="btn-simpan-kurasi" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs md:text-sm font-bold rounded-xl shadow-sm transition">
+                Publikasikan ke Semua Mahasiswa
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Daftar Event Kurasi yang Sedang Tayang -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 dark:border-slate-700">
+            <h3 class="text-base font-bold text-slate-800 dark:text-white">Daftar Agenda Kurasi Aktif</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 dark:bg-slate-900/60 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                  <th class="p-4 font-bold">Nama Kegiatan</th>
+                  <th class="p-4 font-bold">Kategori</th>
+                  <th class="p-4 font-bold">Jadwal & Lokasi</th>
+                  <th class="p-4 font-bold">Tautan</th>
+                </tr>
+              </thead>
+              <tbody id="tabel-body-kurasi" class="divide-y divide-slate-100 dark:divide-slate-700/60 text-xs md:text-sm">
+                <tr><td colspan="4" class="p-6 text-center text-slate-400">Belum ada agenda kurasi.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
     </main>
   </div>
-  <!-- MODAL KELOLA PENGGUNA -->
-  <div id="modal-kelola" class="fixed inset-0 z-50 flex items-center justify-center hidden-view bg-slate-900/50 backdrop-blur-sm px-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform transition-all">
-      <div class="p-5 border-b border-slate-100 flex justify-between items-center">
-        <h3 class="text-lg font-bold text-slate-800">Kelola Pengguna</h3>
-        <button onclick="tutupModal()" class="text-slate-400 hover:text-slate-600 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-        </button>
+
+  <!-- MODAL KELOLA PENGGUNA & RESET PIN -->
+  <div id="modal-kelola" class="fixed inset-0 z-50 flex items-center justify-center hidden-view bg-slate-900/60 backdrop-blur-sm px-4">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-md overflow-hidden">
+      <div class="p-5 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
+        <h3 class="text-base font-bold text-slate-800 dark:text-white">Kelola Akun Pengguna</h3>
+        <button type="button" onclick="tutupModal()" class="text-slate-400 hover:text-slate-600 transition font-bold">✕</button>
       </div>
-      
-      <div class="p-6 space-y-5">
+
+      <div class="p-6 space-y-4">
         <div>
-          <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Identitas</p>
-          <p id="modal-nama" class="font-bold text-slate-800 text-lg leading-tight"></p>
-          <p id="modal-email" class="text-sm text-slate-500"></p>
-          <!-- KOTAK INTELIJEN MULAI -->
-        <div class="mt-4 p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl space-y-2">
-          <div>
-            <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block">Kampus & Prodi</span>
-            <span id="modal-kampus" class="text-xs font-semibold text-slate-700">-</span>
-          </div>
-          <div>
-            <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider block">Alamat Domisili</span>
-            <span id="modal-alamat" class="text-xs font-semibold text-slate-700">-</span>
-          </div>
+          <p id="modal-nama" class="font-bold text-slate-800 dark:text-white text-lg leading-tight">-</p>
+          <p id="modal-email" class="text-xs text-slate-500 dark:text-slate-400">-</p>
         </div>
-        <!-- KOTAK INTELIJEN SELESAI -->
+
+        <div class="p-3.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700 rounded-xl space-y-1.5 text-xs">
+          <div><span class="text-slate-400 font-semibold">Kampus / Prodi:</span> <span id="modal-kampus" class="font-bold text-slate-700 dark:text-slate-200">-</span></div>
+          <div><span class="text-slate-400 font-semibold">WhatsApp & Digest:</span> <span id="modal-wa-digest" class="font-bold text-slate-700 dark:text-slate-200">-</span></div>
+          <div><span class="text-slate-400 font-semibold">Metadata Aktivitas:</span> <span id="modal-aktivitas" class="font-bold text-indigo-600 dark:text-indigo-400">-</span></div>
         </div>
-        <div class="grid grid-cols-2 gap-4">
+
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Status Akses</label>
-            <select id="modal-status" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:outline-none focus:border-indigo-500">
-              <option value="PENDING">PENDING</option>
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Status Akun</label>
+            <select id="modal-status" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none focus:border-indigo-500">
               <option value="AKTIF">AKTIF</option>
-              <option value="SUSPEND">SUSPEND</option>
+              <option value="NONAKTIF">NONAKTIF</option>
+              <option value="DITOLAK">DITOLAK</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Jabatan</label>
-            <select id="modal-role" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium focus:outline-none focus:border-indigo-500">
+            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Hak Akses (Role)</label>
+            <select id="modal-role" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold focus:outline-none focus:border-indigo-500">
               <option value="USER">USER</option>
               <option value="ADMIN">ADMIN</option>
             </select>
           </div>
         </div>
+
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-700">
+          <button type="button" id="btn-reset-pin" onclick="prosesResetPinUser()" class="w-full py-2.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-900/30 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-xs font-bold rounded-xl transition">
+            Reset PIN Kunci Layar ke Bawaan (123456)
+          </button>
+        </div>
       </div>
-      
-      <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-        <button onclick="tutupModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-lg transition">Batal</button>
-        <button id="btn-simpan-user" onclick="simpanKelola()" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition">Simpan Data</button>
+
+      <div class="p-4 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-2.5">
+        <button type="button" onclick="tutupModal()" class="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-200/70 dark:bg-slate-700 rounded-xl transition">Batal</button>
+        <button type="button" id="btn-simpan-user" onclick="simpanKelola()" class="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition">Simpan Perubahan</button>
       </div>
     </div>
   </div>
 
-    <script src="../js/config.js"></script>
+  <script src="../js/config.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
