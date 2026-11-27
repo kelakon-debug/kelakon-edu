@@ -156,6 +156,9 @@ function doPost(e) {
       case 'getTutorData':
         hasil = getTutorData(args[0], args[1]);
         break;
+      case 'tanyaAsistenAi':
+        hasil = tanyaAsistenAi(args[0], args[1], args[2]);
+        break;
       default:
         throw new Error('Action tidak dikenali di Gateway: ' + payload.action);
     }
@@ -260,10 +263,23 @@ function inisialisasiAwal(emailActive) {
 }
 
 function daftarPenggunaSso(nama, wa, pin, emailActive) {
+  const newId = "USR-" + new Date().getTime();
+  const pinFinal = pin || "123456";
   panggilAPI("TAMBAH_BARIS", "USERS", {
-    dataBaris: ["USR-" + new Date().getTime(), nama, emailActive, "'" + wa, "PENDING", "", "USER", pin]
+    dataBaris: [newId, nama, emailActive, "'" + wa, "AKTIF", "", "USER", pinFinal]
   });
-  return "Pendaftaran berhasil diajukan! Silakan tunggu persetujuan Admin.";
+  return {
+    status: "AKTIF",
+    message: "Pendaftaran berhasil! Akun Anda langsung aktif.",
+    userData: {
+      id: newId,
+      nama: nama,
+      email: emailActive,
+      folderId: "",
+      role: "USER",
+      pin: pinFinal
+    }
+  };
 }
 
 function getProfilData(uidUser) {
@@ -817,7 +833,7 @@ function jalankanSmartDigestHarian() {
     const nama = p[1] || 'Mahasiswa';
     const noWa = p[2] ? String(p[2]).replace(/^'/, '').trim() : '';
     const digestAktif = p[8] || 'AKTIF';
-    const jamDigest = p[9] || '07:00';
+    const jamDigest = String(p[9] || '07:00').substring(0, 5);
     const quietHours = p[10] || '21:00 - 06:00';
 
     if (!uid || !noWa || digestAktif !== 'AKTIF') return;
@@ -861,4 +877,48 @@ function jalankanSmartDigestHarian() {
       muteHttpExceptions: true
     });
   });
+}
+// =========================================================================
+// MODUL ASISTEN BELAJAR & PEMECAH TUGAS AI (GEMINI API)
+// =========================================================================
+function tanyaAsistenAi(mode, matkul, teksInput) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY belum diatur di Properti Skrip Kelakon Gateway.');
+  }
+  if (!teksInput || teksInput.trim().length < 5) {
+    throw new Error('Masukkan catatan materi atau deskripsi tugas terlebih dahulu.');
+  }
+
+  const konteksMatkul = matkul ? ` pada mata kuliah "${matkul}"` : '';
+  let instruksi = '';
+
+  if (mode === 'pecah_tugas') {
+    instruksi = `Kamu adalah asisten akademik berbasis Digital Wellbeing. Pecah deskripsi tugas${konteksMatkul} berikut menjadi 4 sampai 5 langkah kecil (micro-tasks) yang konkret, ringan dikerjakan satu per satu agar mahasiswa tidak stres atau kewalahan, lengkap dengan estimasi waktu tiap langkah dalam bahasa Indonesia yang suportif:\n\n${teksInput}`;
+  } else if (mode === 'kuis') {
+    instruksi = `Buat 3 soal latihan evaluasi singkat (pilihan ganda atau isian singkat) beserta kunci jawaban dan pembahasan ringkasnya dari materi${konteksMatkul} berikut dalam bahasa Indonesia:\n\n${teksInput}`;
+  } else {
+    instruksi = `Ringkas catatan atau materi kuliah${konteksMatkul} berikut menjadi poin-poin inti yang terstruktur, jelas, dan mudah dipelajari kembali dalam bahasa Indonesia:\n\n${teksInput}`;
+  }
+
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: instruksi }] }]
+    }),
+    muteHttpExceptions: true
+  });
+
+  const json = JSON.parse(res.getContentText());
+  if (res.getResponseCode() !== 200 || !json.candidates || !json.candidates[0]) {
+    const errMsg = (json.error && json.error.message) ? json.error.message : 'Gagal memproses respons dari Gemini AI.';
+    throw new Error(errMsg);
+  }
+
+  return {
+    sukses: true,
+    jawaban: json.candidates[0].content.parts[0].text
+  };
 }

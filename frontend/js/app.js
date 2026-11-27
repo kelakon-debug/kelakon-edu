@@ -1,8 +1,25 @@
 let tokenClient;
-let googleAccessToken = sessionStorage.getItem('klk_access_token') || null;
+let googleAccessToken = localStorage.getItem('klk_access_token') || null;
+let isDemoMode = localStorage.getItem('klk_demo_mode') === 'true';
+let modeAuthSso = 'login';
+let pendingRegisterEmail = '';
 
-// 1. Inisialisasi Google OAuth saat halaman selesai dimuat
+// 1. Inisialisasi Google OAuth & Cek Sesi Saat Halaman Dimuat
 window.addEventListener('DOMContentLoaded', () => {
+  if (isDemoMode) {
+    masukAkunDemo(true);
+    return;
+  }
+
+  const exp = Number(localStorage.getItem('klk_token_exp') || 0);
+  if (googleAccessToken && Date.now() < exp) {
+    tampilkanKotakAuth_('loading');
+    muatDataAwalAplikasi();
+  } else {
+    bersihkanSesiLokal_();
+    kembaliKeLanding();
+  }
+
   const cekGis = setInterval(() => {
     if (window.google && google.accounts && google.accounts.oauth2) {
       clearInterval(cekGis);
@@ -11,43 +28,213 @@ window.addEventListener('DOMContentLoaded', () => {
         scope: APP_CONFIG.SCOPES,
         callback: async (tokenResponse) => {
           if (tokenResponse.error) {
-            alert('Login Google dibatalkan atau gagal: ' + tokenResponse.error);
+            tampilkanPesanSso('error', 'Login Google dibatalkan atau gagal: ' + tokenResponse.error);
             return;
           }
+          isDemoMode = false;
+          localStorage.removeItem('klk_demo_mode');
           googleAccessToken = tokenResponse.access_token;
-          sessionStorage.setItem('klk_access_token', googleAccessToken);
-          sessionStorage.setItem('klk_token_exp', Date.now() + 55 * 60 * 1000);
+          localStorage.setItem('klk_access_token', googleAccessToken);
+          localStorage.setItem('klk_token_exp', Date.now() + 55 * 60 * 1000);
           await muatDataAwalAplikasi();
         }
       });
-
-      cekSesiDanMulai();
     }
   }, 150);
 });
 
-// 2. Cek apakah token sesi di browser masih berlaku
-async function cekSesiDanMulai() {
-  const exp = Number(sessionStorage.getItem('klk_token_exp') || 0);
-  if (googleAccessToken && Date.now() < exp) {
-    await muatDataAwalAplikasi();
-  } else {
-    sessionStorage.removeItem('klk_access_token');
-    sessionStorage.removeItem('klk_token_exp');
-    googleAccessToken = null;
-    const btnLogin = document.getElementById('btn-google-login');
-    if (btnLogin) btnLogin.style.display = 'inline-block';
-  }
+function bersihkanSesiLokal_() {
+  localStorage.removeItem('klk_access_token');
+  localStorage.removeItem('klk_token_exp');
+  localStorage.removeItem('klk_demo_mode');
+  googleAccessToken = null;
+  isDemoMode = false;
 }
 
-// 3. Dipanggil saat tombol "Masuk dengan Akun Google" diklik
-function mulaiLoginGoogle() {
-  if (!tokenClient) return alert('Layanan Google belum siap, coba beberapa detik lagi.');
+function tampilkanKotakAuth_(bagian) {
+  const landing = document.getElementById('landing-hero-section');
+  const wrapper = document.getElementById('auth-card-wrapper');
+  const loadingBox = document.getElementById('auth-loading');
+  const msgBox = document.getElementById('auth-message-box');
+  const formReg = document.getElementById('form-register-sso');
+  const btnDaftarCepat = document.getElementById('btn-auth-daftar-cepat');
+
+  if (landing) landing.classList.add('hidden');
+  if (wrapper) wrapper.classList.remove('hidden');
+  if (loadingBox) loadingBox.classList.toggle('hidden', bagian !== 'loading');
+  if (msgBox) {
+    msgBox.classList.toggle('hidden', bagian !== 'message');
+    msgBox.classList.toggle('flex', bagian === 'message');
+  }
+  if (formReg) formReg.classList.toggle('hidden', bagian !== 'register');
+  if (btnDaftarCepat) btnDaftarCepat.classList.add('hidden');
+}
+
+function kembaliKeLanding() {
+  const viewAuth = document.getElementById('view-auth');
+  const landing = document.getElementById('landing-hero-section');
+  const wrapper = document.getElementById('auth-card-wrapper');
+  if (viewAuth) viewAuth.classList.remove('hidden-view');
+  if (landing) landing.classList.remove('hidden');
+  if (wrapper) wrapper.classList.add('hidden');
+}
+
+function bukaWorkspaceUtama() {
+  document.getElementById('view-auth').classList.add('hidden-view');
+  document.getElementById('view-lockscreen').classList.add('hidden-view');
+  document.getElementById('app-sidebar').classList.remove('hidden-view');
+  document.getElementById('app-main').classList.remove('hidden-view');
+  switchView('dashboard');
+}
+
+// 2. Dipanggil saat tombol "Masuk" atau "Daftar Akun" diklik
+function mulaiLoginGoogle(mode = 'login') {
+  modeAuthSso = mode;
+  tampilkanKotakAuth_('loading');
+  if (!tokenClient) {
+    const btnLogin = document.getElementById('btn-google-login');
+    if (btnLogin) btnLogin.style.display = 'inline-block';
+    tampilkanToast('info', 'Menyiapkan layanan Google, silakan klik Lanjutkan...');
+    return;
+  }
   tokenClient.requestAccessToken({ prompt: 'consent' });
 }
 
-// 4. Jembatan pengganti google.script.run untuk menghubungi Kelakon Gateway
+// 3. Keluar (Logout) Penuh dari Aplikasi
+function logoutAplikasi() {
+  bersihkanSesiLokal_();
+  userAktif = null;
+  currentUserId = null;
+  document.getElementById('app-sidebar').classList.add('hidden-view');
+  document.getElementById('app-main').classList.add('hidden-view');
+  document.getElementById('view-lockscreen').classList.add('hidden-view');
+  kembaliKeLanding();
+  tampilkanToast('info', 'Anda telah keluar dari akun.');
+}
+
+// 4. Mode Simulasi Akun Demo (Tanpa Perlu Login Google)
+function masukAkunDemo(silent = false) {
+  isDemoMode = true;
+  localStorage.setItem('klk_demo_mode', 'true');
+  localStorage.removeItem('klk_access_token');
+
+  userAktif = {
+    id: 'USR-DEMO-2026',
+    nama: 'Nadia Putri Rahmawati (Demo)',
+    email: 'nadia.demo@kelakon.edu',
+    folderId: 'DEMO-FOLDER',
+    role: 'USER',
+    pin: '123456'
+  };
+  currentUserId = userAktif.id;
+
+  bukaWorkspaceUtama();
+  setSapaanWaktu('Nadia (Mode Demo)');
+
+  callGatewayAPI('getMatkulData', { semesterAktif, idUser: currentUserId }).then(r => renderMatkul(r.data || r));
+  callGatewayAPI('getDashboardExtras', { semesterAktif, idUser: currentUserId }).then(r => renderDashboardExtras(r.data || r));
+  muatUlangDataProfil();
+
+  if (!silent) {
+    tampilkanToast('success', 'Masuk sebagai Akun Demo! (PIN Kunci Layar Demo: 123456)');
+  }
+}
+
+// 5. Data Simulasi Lengkap Khusus Akun Demo
+let demoTasksState = [
+  { id: 'TG-D1', matkul: 'Pengembangan Web Edukasi', nama: 'Finalisasi UI/UX Dark Mode & Accessibility', deadline: new Date(Date.now() + 86400000).toISOString(), status: 'In Progress', url: '' },
+  { id: 'TG-D2', matkul: 'Desain Multimedia Interaktif', nama: 'Storyboard Media Pembelajaran Interaktif', deadline: new Date(Date.now() + 2 * 86400000).toISOString(), status: 'To-Do', url: '' },
+  { id: 'TG-D3', matkul: 'Teknologi Pembelajaran', nama: 'Analisis Definisi AECT 1963 - 2023', deadline: new Date(Date.now() + 5 * 86400000).toISOString(), status: 'To-Do', url: '' },
+  { id: 'TG-D4', matkul: 'Psikologi Pendidikan', nama: 'Observasi Motivasi Belajar Siswa', deadline: new Date(Date.now() - 3 * 86400000).toISOString(), status: 'Selesai', url: '' }
+];
+
+function tanganiDemoAPI(action, payload = {}) {
+  const args = Array.isArray(payload.args) ? payload.args : [];
+  const hariList = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const hariIni = hariList[new Date().getDay()];
+  const hariKelas = hariIni === 'Minggu' ? 'Senin' : hariIni;
+
+  switch (action) {
+    case 'getMatkulData':
+      return [
+        ['USR-DEMO-2026', 'MK-01', 'Teknologi Pembelajaran', 'Prof. Dr. Ali Muhtadi, M.Pd.', `${hariKelas} 09:30 - 11:10`, '2', 'DEMO-F1', '', 'Ruang B.04 Gedung Pendidikan', semesterAktif],
+        ['USR-DEMO-2026', 'MK-02', 'Pengembangan Web Edukasi', 'Dr. Deni Hardianto, M.Pd.', 'Rabu 13:00 - 14:40', '3', 'DEMO-F2', '', 'Lab Komputer 2', semesterAktif],
+        ['USR-DEMO-2026', 'MK-03', 'Desain Multimedia Interaktif', 'Dr. Pujiriyanto, M.Pd.', 'Kamis 07:30 - 09:10', '3', 'DEMO-F3', '', 'Studio Multimedia', semesterAktif],
+        ['USR-DEMO-2026', 'MK-04', 'Psikologi Pendidikan', 'Dr. Sulthon Abdul Aziz, M.Si.', 'Jumat 10:00 - 11:40', '2', 'DEMO-F4', '', 'Ruang A.12', semesterAktif]
+      ];
+    case 'getDashboardExtras':
+      return {
+        hariIni: hariIni,
+        todaySchedule: [
+          { id: 'MK-01', matkul: 'Teknologi Pembelajaran', waktu: `${hariKelas} 09:30 - 11:10`, ruangan: 'Ruang B.04 Gedung Pendidikan' }
+        ],
+        urgentTasks: [
+          { nama: 'Finalisasi UI/UX Dark Mode & Accessibility', matkul: 'Pengembangan Web Edukasi', sisaHari: 1 },
+          { nama: 'Storyboard Media Pembelajaran Interaktif', matkul: 'Desain Multimedia Interaktif', sisaHari: 2 }
+        ],
+        tugasAktif: demoTasksState.filter(t => t.status !== 'Selesai').length,
+        tugasSelesai: demoTasksState.filter(t => t.status === 'Selesai').length,
+        urgentEvents: [
+          { nama: 'Webinar Nasional Digital Wellbeing Mahasiswa', kategori: 'Seminar', sisaHari: 3 }
+        ]
+      };
+    case 'getTaskData':
+      return demoTasksState;
+    case 'updateTaskStatus':
+      demoTasksState = demoTasksState.map(t => t.id === args[0] ? { ...t, status: args[1] } : t);
+      return 'Status tugas diperbarui (Mode Demo)';
+    case 'tambahTugasManual':
+      demoTasksState.unshift({ id: 'TG-' + Date.now(), matkul: 'Mata Kuliah Demo', nama: args[1], deadline: args[2], status: 'To-Do', url: '' });
+      return 'Tugas ditambahkan (Mode Demo)';
+    case 'hapusTugas':
+      demoTasksState = demoTasksState.filter(t => t.id !== args[0]);
+      return 'Tugas dihapus (Mode Demo)';
+    case 'getEventData':
+      return [
+        { id: 'EV-1', nama: 'Webinar Nasional Digital Wellbeing Mahasiswa', kategori: 'Seminar', tanggal: new Date(Date.now() + 3 * 86400000).toISOString(), tanggalSelesai: '', waktuTempat: '09:00 WIB, Zoom Meeting', status: 'Akan Datang', urlPamflet: '', linkDaftar: 'https://kelakon.edu' },
+        { id: 'EV-2', nama: 'Kompetisi Inovasi Web Pembelajaran 2026', kategori: 'Lomba', tanggal: new Date().toISOString(), tanggalSelesai: '', waktuTempat: 'Daring Nasional', status: 'Berlangsung', urlPamflet: '', linkDaftar: 'https://kelakon.edu' }
+      ];
+    case 'getKalenderData':
+      return [
+        { id: 1, semester: semesterAktif, kegiatan: 'Masa Perkuliahan Aktif & Praktikum', tanggal: 'Sep - Des 2026', tipe: 'Biasa', tglMulai: '2026-09-01', tglSelesai: '2026-12-15' },
+        { id: 2, semester: semesterAktif, kegiatan: 'Ujian Akhir Semester (UAS)', tanggal: '16 - 27 Des 2026', tipe: 'Penting', tglMulai: '2026-12-16', tglSelesai: '2026-12-27' }
+      ];
+    case 'getProfilData':
+    case 'getProfilUserAktif':
+      return {
+        nama: 'Nadia Putri Rahmawati',
+        namaLengkap: 'Nadia Putri Rahmawati',
+        noWa: '081234567890',
+        email: 'nadia.demo@kelakon.edu',
+        emailPribadi: 'nadia.demo@kelakon.edu',
+        alamat: 'Sleman, D.I. Yogyakarta',
+        prodi: 'S1 Teknologi Pendidikan',
+        fakultas: 'Fakultas Ilmu Pendidikan dan Psikologi',
+        universitas: 'Universitas Negeri Yogyakarta',
+        digestAktif: 'AKTIF',
+        jamDigest: '07:00',
+        quietHours: '21:00 - 06:00'
+      };
+    case 'cekKuotaDrive':
+      return { batas: true, terpakai: '4.20', total: '15.00', persen: 28, teks: 'Terpakai 4.20 GB dari 15.00 GB (28%) — Simulasi Demo' };
+    case 'tanyaAsistenAi':
+      return {
+        sukses: true,
+        jawaban: `[Simulasi Asisten Belajar AI — Mode Demo]\n\nBerikut rincian langkah ringan untuk menyelesaikan materi/tugas "${args[1] || 'Umum'}":\n\n1. Pahami Inti Permasalahan (15 menit)\nBaca kembali tujuan utama tugas dan catat 3 kata kunci terpenting.\n\n2. Susun Kerangka Poin Utama (20 menit)\nBuat 3–4 sub-bagian singkat sebelum mulai menulis panjang agar pikiran tidak terbebani.\n\n3. Kerjakan 1 Bagian dengan Timer Fokus 25 Menit\nNyalakan Focus & Mindful Timer di Dashboard, selesaikan bagian pertama saja.\n\n4. Jeda Istirahat Mata 5 Menit & Evaluasi Ringkas\nRegangkan bahu sejenak, lalu lanjutkan ke bagian berikutnya secara bertahap.`
+      };
+    case 'getPengumumanGlobal':
+      return { tampilkan: false };
+    default:
+      return { sukses: true, message: 'Simulasi berhasil dijalankan (Mode Demo).' };
+  }
+}
+
+// 6. Jembatan Menghubungi Kelakon Gateway
 async function callGatewayAPI(action, payload = {}) {
+  if (isDemoMode) {
+    return tanganiDemoAPI(action, payload);
+  }
+
   if (!googleAccessToken) {
     throw new Error('Sesi login belum tersedia. Silakan masuk kembali.');
   }
@@ -68,7 +255,7 @@ async function callGatewayAPI(action, payload = {}) {
   }
   return result;
 }
-// Jembatan otomatis agar seluruh pemanggilan google.script.run lama langsung lewat Kelakon Gateway
+
 function buatGasRunner(onSuccess, onFailure) {
   return new Proxy({}, {
     get(_, prop) {
@@ -92,186 +279,180 @@ async function muatDataAwalAplikasi() {
   try {
     const hasilSso = await callGatewayAPI('inisialisasiAwal');
     if (typeof prosesHasilSso === 'function') {
-      prosesHasilSso(hasilSso);
+      await prosesHasilSso(hasilSso);
     }
     await muatUlangDataProfil();
     await muatBannerPengumuman();
   } catch (err) {
     console.error('Gagal memuat data:', err);
-    sessionStorage.removeItem('klk_access_token');
-    sessionStorage.removeItem('klk_token_exp');
-    googleAccessToken = null;
-
-    alert(err.message + '\nSilakan klik tombol Masuk dengan Akun Google lagi.');
+    bersihkanSesiLokal_();
+    tampilkanPesanSso('error', err.message + ' Silakan masuk kembali.');
     const btnLogin = document.getElementById('btn-google-login');
     if (btnLogin) btnLogin.style.display = 'inline-block';
   }
 }
-  
-  // ==========================================
-  // VARIABEL GLOBAL
-  // ==========================================
-  let semesterAktif = localStorage.getItem('kelakonSemester') || 'Semester 1';
-  let currentUserId = null; // Akan disuntik oleh Google SSO
-  let userAktif = null;     // Akan disuntik oleh Google SSO
 
-  let currentFolderId = "";
-  let currentMatkulName = "";
-  let dataMatkulGlobal = [];
-  let tempHapusIdMatkul = "";
-  let tempHapusBtnElement = null; 
-  let dataEventsGlobal = [];
-  let tempEventIdHapus = "";
-  let dataKalenderGlobal = [];
-  let tempKalenderIdHapus = "";
+// ==========================================
+// VARIABEL GLOBAL
+// ==========================================
+let semesterAktif = localStorage.getItem('kelakonSemester') || 'Semester 1';
+let currentUserId = null;
+let userAktif = null;
 
-  // ==========================================
-  // MODUL AUTENTIKASI (GOOGLE SSO)
-  // ==========================================
-  
-  // Fungsi ini berjalan otomatis saat halaman web pertama kali dimuat
-  document.addEventListener('DOMContentLoaded', () => {
+let currentFolderId = "";
+let currentMatkulName = "";
+let dataMatkulGlobal = [];
+let tempHapusIdMatkul = "";
+let tempHapusBtnElement = null;
+let dataEventsGlobal = [];
+let tempEventIdHapus = "";
+let dataKalenderGlobal = [];
+let tempKalenderIdHapus = "";
 
-  // --- PEMBERSIHAN DATA SAMPAM SISTEM LAMA ---
+// ==========================================
+// MODUL AUTENTIKASI (GOOGLE SSO)
+// ==========================================
+document.addEventListener('DOMContentLoaded', () => {
   localStorage.removeItem('kelakon_token');
   localStorage.removeItem('kelakon_user');
-  // -------------------------------------------
 
-  // PENANGKAP PENGUMUMAN ADMIN PANEL
-  //muatBannerPengumuman();
-
-  // 1. Atur tema (Dark/Light Mode) dari memori browser
   if (localStorage.getItem('kelakonTheme') === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.getElementById('icon-moon').classList.add('hidden');
-      document.getElementById('icon-sun').classList.remove('hidden');
+    document.documentElement.classList.add('dark');
+    document.getElementById('icon-moon').classList.add('hidden');
+    document.getElementById('icon-sun').classList.remove('hidden');
+  }
+
+  const dropdownSem = document.getElementById('pilih-semester');
+  if (dropdownSem) dropdownSem.value = semesterAktif;
+});
+
+async function prosesHasilSso(respon) {
+  const dataSso = (respon && respon.data && typeof respon.data === 'object' && respon.data.status)
+    ? respon.data
+    : respon;
+
+  if (dataSso.status === "AKTIF") {
+    userAktif = dataSso.userData;
+    currentUserId = userAktif.id;
+    document.getElementById('profil-email').value = userAktif.email;
+
+    // Langsung masuk ke workspace utama (PIN hanya dipakai jika tombol Kunci Layar ditekan)
+    bukaWorkspaceUtama();
+    setSapaanWaktu(userAktif.nama.split(" ")[0]);
+
+    if (modeAuthSso === 'register') {
+      tampilkanToast('info', 'Akun Google Anda sudah terdaftar. Langsung masuk ke workspace!');
+      modeAuthSso = 'login';
     }
 
-    // 2. Samakan tampilan dropdown semester
-    const dropdownSem = document.getElementById('pilih-semester');
-    if (dropdownSem) dropdownSem.value = semesterAktif;
+    try {
+      const matkul = await callGatewayAPI('getMatkulData', {
+        semester: semesterAktif,
+        semesterAktif: semesterAktif,
+        userId: currentUserId,
+        idUser: currentUserId
+      });
+      renderMatkul(matkul.data || matkul);
 
-  });
+      const extras = await callGatewayAPI('getDashboardExtras', {
+        semester: semesterAktif,
+        semesterAktif: semesterAktif,
+        userId: currentUserId,
+        idUser: currentUserId
+      });
+      renderDashboardExtras(extras.data || extras);
 
-  // Memproses jawaban dari Backend tentang status email pengguna
-  async function prosesHasilSso(respon) {
-    console.log('Respon SSO dari DB API:', respon);
-    const dataSso = (respon && respon.data && typeof respon.data === 'object' && respon.data.status)
-      ? respon.data
-      : respon;
+      const resProfil = await callGatewayAPI('getProfilData', {
+        userId: currentUserId,
+        idUser: currentUserId
+      });
+      const profil = resProfil.data || resProfil;
+      const namaAktif = (profil && profil.nama) ? profil.nama : (dataSso.nama || userAktif.nama);
 
-    const loadingBox = document.getElementById('auth-loading');
-    const msgBox = document.getElementById('auth-message-box');
-    const formRegister = document.getElementById('form-register-sso');
+      setSapaanWaktu(namaAktif);
+      document.getElementById('profil-nama').value = namaAktif || "";
+      document.getElementById('profil-email').value = (profil && profil.emailPribadi) ? profil.emailPribadi : userAktif.email;
 
-    loadingBox.classList.add('hidden');
-
-    if (dataSso.status === "AKTIF") {
-      userAktif = dataSso.userData;
-      currentUserId = userAktif.id;
-      document.getElementById('profil-email').value = userAktif.email;
-      document.getElementById('view-auth').classList.add('hidden-view');
-
-      // Arahkan ke Lock Screen PIN
-      kunciAplikasi();
-      setSapaanWaktu(userAktif.nama.split(" ")[0]);
-
-      try {
-        // 1. Tarik Matkul via Gateway
-        const matkul = await callGatewayAPI('getMatkulData', {
-          semester: semesterAktif,
-          semesterAktif: semesterAktif,
-          userId: currentUserId,
-          idUser: currentUserId
-        });
-        renderMatkul(matkul.data || matkul);
-
-        // 2. Tarik Dashboard Extras via Gateway
-        const extras = await callGatewayAPI('getDashboardExtras', {
-          semester: semesterAktif,
-          semesterAktif: semesterAktif,
-          userId: currentUserId,
-          idUser: currentUserId
-        });
-        renderDashboardExtras(extras.data || extras);
-
-        // 3. Tarik Profil via Gateway
-        const resProfil = await callGatewayAPI('getProfilData', {
-          userId: currentUserId,
-          idUser: currentUserId
-        });
-        const profil = resProfil.data || resProfil;
-        const namaAktif = (profil && profil.nama) ? profil.nama : dataSso.nama;
-
-        setSapaanWaktu(namaAktif);
-        document.getElementById('profil-nama').value = namaAktif || "";
-        document.getElementById('profil-email').value = (profil && profil.emailPribadi) ? profil.emailPribadi : dataSso.email;
-
-        if (profil) {
-          document.getElementById('profil-wa').value = profil.noWa || "";
-          document.getElementById('profil-alamat').value = profil.alamat || "";
-          document.getElementById('profil-prodi').value = profil.prodi || "";
-          document.getElementById('profil-fakultas').value = profil.fakultas || "";
-          document.getElementById('profil-universitas').value = profil.universitas || "";
-          if (document.getElementById('profil-digest-aktif')) {
-         document.getElementById('profil-digest-aktif').value = profil.digestAktif || "AKTIF";
-         document.getElementById('profil-jam-digest').value = profil.jamDigest || "07:00";
-         document.getElementById('profil-quiet-hours').value = profil.quietHours || "21:00 - 06:00";
-       }
+      if (profil) {
+        document.getElementById('profil-wa').value = profil.noWa || "";
+        document.getElementById('profil-alamat').value = profil.alamat || "";
+        document.getElementById('profil-prodi').value = profil.prodi || "";
+        document.getElementById('profil-fakultas').value = profil.fakultas || "";
+        document.getElementById('profil-universitas').value = profil.universitas || "";
+        if (document.getElementById('profil-digest-aktif')) {
+          document.getElementById('profil-digest-aktif').value = profil.digestAktif || "AKTIF";
+          document.getElementById('profil-jam-digest').value = profil.jamDigest || "07:00";
+          document.getElementById('profil-quiet-hours').value = profil.quietHours || "21:00 - 06:00";
         }
-      } catch (err) {
-        console.error('Gagal memuat data dashboard:', err);
       }
+    } catch (err) {
+      console.error('Gagal memuat data dashboard:', err);
+    }
 
-    } else if (dataSso.status === "UNREGISTERED") {
+  } else if (dataSso.status === "UNREGISTERED") {
+    pendingRegisterEmail = dataSso.email;
+    if (modeAuthSso === 'register') {
       document.getElementById('reg-sso-email').value = dataSso.email;
-      formRegister.classList.remove('hidden');
-    } else if (dataSso.status === "PENDING") {
-      tampilkanPesanSso('warning', dataSso.message || dataSso.pesan);
+      tampilkanKotakAuth_('register');
     } else {
-      const pesanError = dataSso.message || dataSso.pesan || ('Respon server: ' + JSON.stringify(respon));
-      tampilkanPesanSso('error', pesanError);
+      tampilkanPesanSso('info', `Akun Google <b>${dataSso.email}</b> belum terdaftar. Silakan buat akun baru terlebih dahulu.`);
+      const btnDaftarCepat = document.getElementById('btn-auth-daftar-cepat');
+      if (btnDaftarCepat) btnDaftarCepat.classList.remove('hidden');
     }
+  } else if (dataSso.status === "PENDING") {
+    tampilkanPesanSso('warning', dataSso.message || dataSso.pesan);
+  } else {
+    const pesanError = dataSso.message || dataSso.pesan || ('Respon server: ' + JSON.stringify(respon));
+    tampilkanPesanSso('error', pesanError);
   }
+}
 
-  function tampilkanPesanSso(tipe, pesan) {
-    const msgBox = document.getElementById('auth-message-box');
-    const icon = document.getElementById('auth-icon');
-    const text = document.getElementById('auth-text');
-    
-    msgBox.classList.remove('hidden');
-    msgBox.classList.add('flex');
-    text.innerHTML = pesan;
+function bukaFormDaftarDariPesan() {
+  document.getElementById('reg-sso-email').value = pendingRegisterEmail;
+  tampilkanKotakAuth_('register');
+}
 
-    if (tipe === 'warning') {
-       icon.innerHTML = `<div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shadow-inner"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>`;
+function tampilkanPesanSso(tipe, pesan) {
+  tampilkanKotakAuth_('message');
+  const icon = document.getElementById('auth-icon');
+  const text = document.getElementById('auth-text');
+  text.innerHTML = pesan;
+
+  if (tipe === 'warning' || tipe === 'info') {
+    icon.innerHTML = `<div class="w-16 h-16 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center shadow-inner"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg></div>`;
+  } else {
+    icon.innerHTML = `<div class="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center shadow-inner"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg></div>`;
+  }
+}
+
+async function prosesRegisterSso(e) {
+  e.preventDefault();
+  const nama = document.getElementById('reg-sso-nama').value.trim();
+  const wa = document.getElementById('reg-sso-wa').value.trim();
+  const pin = document.getElementById('reg-sso-pin').value.trim();
+  const btn = document.getElementById('btn-register-sso');
+
+  btn.innerHTML = '<span>Mendaftarkan akun...</span>';
+  btn.disabled = true;
+
+  try {
+    const res = await callGatewayAPI('daftarPenggunaSso', { args: [nama, wa, pin] });
+    btn.innerHTML = '<span>Daftar & Masuk Sekarang</span>';
+    btn.disabled = false;
+    modeAuthSso = 'login';
+
+    if (res && res.status === 'AKTIF') {
+      tampilkanToast('success', 'Pendaftaran berhasil! Selamat datang di Kelakon.edu.');
+      await prosesHasilSso(res);
     } else {
-       icon.innerHTML = `<div class="w-16 h-16 rounded-full bg-red-100 text-red-600 flex items-center justify-center shadow-inner"><svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg></div>`;
+      tampilkanPesanSso('warning', res.message || res);
     }
+  } catch (err) {
+    btn.innerHTML = '<span>Daftar & Masuk Sekarang</span>';
+    btn.disabled = false;
+    alert('Terjadi kesalahan pendaftaran: ' + err.message);
   }
-
-  function prosesRegisterSso(e) {
-    e.preventDefault();
-    const nama = document.getElementById('reg-sso-nama').value;
-    const wa = document.getElementById('reg-sso-wa').value;
-    const pin = document.getElementById('reg-sso-pin').value; // Ambil nilai PIN
-    const btn = document.getElementById('btn-register-sso');
-
-    btn.innerHTML = `<svg class="w-5 h-5 animate-spin"...`;
-    btn.disabled = true;
-
-    google.script.run
-      .withSuccessHandler(res => {
-        document.getElementById('form-register-sso').classList.add('hidden');
-        tampilkanPesanSso('warning', res);
-      })
-      .withFailureHandler(err => {
-         btn.innerHTML = 'Ajukan Pendaftaran'; btn.disabled = false;
-         alert("Terjadi kesalahan: " + err.message);
-      })
-      .daftarPenggunaSso(nama, wa, pin); // Kirim pin ke backend
-  }
-
+}
   
   // ==========================================
   // FITUR KOSMETIK: DARK MODE & SAPAAN WAKTU
@@ -443,7 +624,7 @@ async function muatDataAwalAplikasi() {
               </div>
               <div class="flex items-center text-blue-600 mt-1 pt-2 border-t border-slate-200/60">
                 <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.243-4.243a8 8 0 1111.314 0z"></path></svg>
-                ${row[8] || 'Ruangan belum diatur'}
+                ${rapikanTeksRuangan_(row[8])}
               </div>
             </div>
           </div>
@@ -1564,20 +1745,76 @@ async function muatDataAwalAplikasi() {
      .simpanProfilData(payload);
 }
   // ==========================================
-  // MODUL TUTOR AI
-  // ==========================================
-  function loadTutor() {
-    const container = document.getElementById('tutor-container');
-    container.innerHTML = '<div class="col-span-full text-center text-sm font-medium text-slate-400 py-12 bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl animate-pulse">Menghubungkan ke asisten AI...</div>';
-    
-    google.script.run
-      .withSuccessHandler(renderTutor)
-      .withFailureHandler(err => {
-         container.innerHTML = `<div class="col-span-full text-center text-sm font-medium text-red-500 py-12 bg-red-50 border border-dashed border-red-200 rounded-xl">Gagal memuat Tutor AI: ${err.message}</div>`;
-      })
-      .getTutorData(semesterAktif, currentUserId);
+// MODUL ASISTEN BELAJAR & PEMECAH TUGAS AI
+// ==========================================
+function loadTutor() {
+  const selectMatkul = document.getElementById('ai-pilih-matkul');
+  if (!selectMatkul) return;
+
+  const pilihanSebelumnya = selectMatkul.value;
+  selectMatkul.innerHTML = '<option value="">-- Umum / Semua Mata Kuliah --</option>';
+
+  dataMatkulGlobal.forEach(row => {
+    if (row[1] && row[2]) {
+      const opt = document.createElement('option');
+      opt.value = row[2];
+      opt.textContent = `${row[1]} - ${row[2]}`;
+      selectMatkul.appendChild(opt);
+    }
+  });
+
+  if (pilihanSebelumnya) selectMatkul.value = pilihanSebelumnya;
+}
+
+async function prosesTanyaAsistenAi() {
+  const matkul = document.getElementById('ai-pilih-matkul').value;
+  const mode = document.getElementById('ai-mode').value;
+  const teksInput = document.getElementById('ai-teks-input').value.trim();
+  const btn = document.getElementById('btn-kirim-ai');
+  const hasilBox = document.getElementById('ai-hasil-box');
+  const hasilTeks = document.getElementById('ai-hasil-teks');
+
+  if (teksInput.length < 5) {
+    tampilkanToast('error', 'Masukkan catatan materi atau deskripsi tugas terlebih dahulu.');
+    return;
   }
 
+  btn.disabled = true;
+  btn.innerHTML = '<span class="animate-pulse">Asisten AI sedang menganalisis...</span>';
+
+  try {
+    const res = await callGatewayAPI('tanyaAsistenAi', {
+      args: [mode, matkul, teksInput]
+    });
+    const dataRes = res.data || res;
+
+    hasilTeks.textContent = dataRes.jawaban || 'Tidak ada respons dari AI.';
+    hasilBox.classList.remove('hidden');
+    hasilBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    tampilkanToast('success', 'Analisis Asisten AI selesai!');
+  } catch (err) {
+    tampilkanToast('error', 'Gagal memproses AI: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>Proses dengan Asisten AI</span>';
+  }
+}
+
+function salinHasilAi() {
+  const teks = document.getElementById('ai-hasil-teks').textContent;
+  if (!teks) return;
+  navigator.clipboard.writeText(teks).then(() => {
+    tampilkanToast('success', 'Hasil analisis berhasil disalin ke clipboard!');
+  });
+}
+
+function rapikanTeksRuangan_(ruang) {
+  if (!ruang) return 'Ruangan belum diatur';
+  return String(ruang)
+    .replace(/,\s*size:\s*\d+/gi, '')
+    .replace(/\s*\[[^\]]+\]\s*/g, '')
+    .trim();
+}
   function renderTutor(data) {
     const container = document.getElementById('tutor-container');
     

@@ -2,3 +2,151 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
 .hidden-view { display: none !important; }
+
+/* =========================================================================
+   PERBAIKAN DARK MODE: KARTU MATKUL, JADWAL KOSONG, FORM INPUT & TUGAS SELESAI
+   ========================================================================= */
+body.dark-mode div.bg-white,
+body.dark-mode section.bg-white,
+body.dark-mode form.bg-white,
+html.dark div.bg-white,
+html.dark section.bg-white,
+html.dark form.bg-white {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+body.dark-mode .bg-slate-50,
+body.dark-mode .bg-gray-50,
+body.dark-mode .bg-slate-100,
+body.dark-mode .bg-gray-100,
+html.dark .bg-slate-50,
+html.dark .bg-gray-50,
+html.dark .bg-slate-100,
+html.dark .bg-gray-100 {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+
+body.dark-mode .text-slate-800,
+body.dark-mode .text-slate-900,
+body.dark-mode .text-gray-800,
+body.dark-mode .text-gray-900,
+html.dark .text-slate-800,
+html.dark .text-slate-900,
+html.dark .text-gray-800,
+html.dark .text-gray-900 {
+  color: #f8fafc !important;
+}
+
+body.dark-mode .text-slate-500,
+body.dark-mode .text-slate-600,
+body.dark-mode .text-gray-500,
+body.dark-mode .text-gray-600,
+html.dark .text-slate-500,
+html.dark .text-slate-600,
+html.dark .text-gray-500,
+html.dark .text-gray-600 {
+  color: #94a3b8 !important;
+}
+
+/* Kotak kosong Jadwal Kuliah ("Tidak ada kelas di hari...") */
+body.dark-mode .border-dashed,
+html.dark .border-dashed {
+  background-color: rgba(30, 41, 59, 0.7) !important;
+  border-color: #475569 !important;
+  color: #94a3b8 !important;
+}
+
+/* Kolom Input & Dropdown di Penunjang Kuliah, Modal, dll. */
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea,
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f8fafc !important;
+  color-scheme: dark;
+}
+
+body.dark-mode input::placeholder,
+body.dark-mode textarea::placeholder,
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Kartu kolom "Selesai" di menu Semua Tugas agar tetap tajam tanpa harus diarahkan kursor */
+body.dark-mode .opacity-50,
+body.dark-mode .opacity-60,
+body.dark-mode .opacity-70,
+body.dark-mode .opacity-75,
+html.dark .opacity-50,
+html.dark .opacity-60,
+html.dark .opacity-70,
+html.dark .opacity-75 {
+  opacity: 0.96 !important;
+}
+/* =========================================================================
+   PERBAIKAN MODE TERANG: KARTU RADAR TUGAS MENDESAK (H-3)
+   ========================================================================= */
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"],
+html:not(.dark) body:not(.dark-mode) main div[class*="from-gray-900"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-gray-900"],
+html:not(.dark) body:not(.dark-mode) main section[class*="from-slate-900"],
+html:not(.dark) body:not(.dark-mode) main section[class*="bg-slate-900"] {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+}
+
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] h2,
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] h3,
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] h4,
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] h2,
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] h3,
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] h4,
+html:not(.dark) body:not(.dark-mode) main section[class*="bg-slate-900"] h3,
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-white"],
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-slate-1"],
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-slate-2"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-white"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-slate-1"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-slate-2"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-gray-900"] [class*="text-white"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-gray-900"] [class*="text-gray-1"] {
+  color: #0f172a !important;
+}
+
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] > div > div,
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] > div > div,
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="bg-slate-"],
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="bg-white/"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="bg-slate-"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="bg-white/"] {
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-slate-3"],
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-slate-4"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-slate-3"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-slate-4"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-gray-900"] [class*="text-gray-4"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-rose-"],
+html:not(.dark) body:not(.dark-mode) main div[class*="from-slate-900"] [class*="text-red-"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-rose-"],
+html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="text-red-"] {
+  background: #ffe4e6 !important;
+  color: #be123c !important;
+  border: 1px solid #fecdd3 !important;
+}

@@ -13,69 +13,166 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
   </head>
   <body class="bg-slate-50 text-slate-800 font-sans antialiased h-screen flex overflow-hidden">
-  <!-- VIEW 0: LAYAR LOGIN & REGISTER -->
-    <!-- VIEW 0: LAYAR OTORISASI & REGISTER SSO -->
-    <div id="view-auth" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-      
-      <!-- Dekorasi Latar -->
-      <div class="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div class="absolute -top-[20%] -left-[10%] w-[50%] h-[50%] rounded-full bg-blue-400/10 blur-[100px]"></div>
-        <div class="absolute top-[60%] -right-[10%] w-[40%] h-[60%] rounded-full bg-purple-400/10 blur-[100px]"></div>
-      </div>
-
-      <div class="bg-white dark:bg-slate-900 w-full max-w-md p-8 sm:p-10 rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-800 relative z-10 mx-4 flex flex-col items-center">
-        
-        <div class="text-center mb-6">
-          <h1 class="text-3xl font-black text-blue-700 dark:text-blue-500 tracking-tighter mb-2">Kelakon<span class="text-slate-800 dark:text-slate-200">.edu</span></h1>
-          <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">Personal SIS Workspace</p>
+  <!-- VIEW 0: LANDING PAGE & PORTAL OTORISASI SSO -->
+<div id="view-auth" class="fixed inset-0 z-[100] overflow-y-auto bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-300">
+  
+  <!-- 1. HALAMAN DEPAN (LANDING PAGE UNTUK PENGUNJUNG BARU) -->
+  <div id="landing-hero-section" class="min-h-screen flex flex-col">
+    
+    <!-- Navbar Atas Landing Page -->
+    <nav class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-6 md:px-12 py-4">
+      <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <div>
+          <span class="text-2xl font-black text-blue-700 dark:text-blue-500 tracking-tighter">Kelakon<span class="text-slate-800 dark:text-slate-200">.edu</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">Digital Wellbeing Workspace</span>
         </div>
-
-        <!-- 1. STATUS LOADING (Mengecek Google SSO) -->
-        <div id="auth-loading" class="flex flex-col items-center justify-center py-4 w-full">
-           <svg class="w-10 h-10 text-blue-500 animate-spin mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-           <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 animate-pulse">Menghubungkan ke Akun Google...</p>
-           <button id="btn-google-login" onclick="mulaiLoginGoogle()" style="display:none; margin-top:16px; padding:10px 20px; background:#2563eb; color:#fff; border:none; border-radius:10px; font-weight:600; cursor:pointer;">
-  Masuk dengan Akun Google
-</button>
+        <div class="hidden md:flex items-center gap-6 text-xs font-bold text-slate-600 dark:text-slate-300">
+          <a href="#fitur-unggulan" class="hover:text-blue-600 transition">Fitur Utama</a>
+          <a href="#wellbeing-section" class="hover:text-blue-600 transition">Anti-Burnout (SDG 3)</a>
+          <a href="#privasi-section" class="hover:text-blue-600 transition">Privasi Drive</a>
         </div>
-
-        <!-- 2. STATUS PESAN (Pending / Ditolak / Error) -->
-        <div id="auth-message-box" class="hidden flex-col items-center justify-center py-4 text-center w-full">
-           <div id="auth-icon" class="mb-4"></div>
-           <p id="auth-text" class="text-sm font-semibold text-slate-700 dark:text-slate-300 leading-relaxed"></p>
-        </div>
-
-        <!-- 3. FORM REGISTER (Hanya muncul jika belum terdaftar) -->
-        <form id="form-register-sso" onsubmit="prosesRegisterSso(event); return false;" class="hidden space-y-4 w-full">
-          <div class="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3 flex items-start gap-3 mb-2">
-            <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            <p class="text-[11px] text-blue-700 dark:text-blue-300 font-medium leading-relaxed">
-              Mendaftar berarti mengizinkan Kelakon.edu mengelola folder khusus di Google Drive Anda. Pastikan ini adalah akun pribadi Anda.
-            </p>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Akun Google Anda</label>
-            <input type="text" id="reg-sso-email" readonly class="w-full px-4 py-2.5 bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-500 cursor-not-allowed">
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Nama Lengkap</label>
-            <input type="text" id="reg-sso-nama" required class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition">
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">No WhatsApp (Bot)</label>
-            <input type="text" id="reg-sso-wa" required class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition" placeholder="Misal: 0838...">
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Buat PIN Keamanan</label>
-            <input type="password" id="reg-sso-pin" required maxlength="6" pattern="\d{6}" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition tracking-[0.5em] text-center" placeholder="6 Angka" />
-          </div>
-          <button type="submit" id="btn-register-sso" class="w-full py-3.5 mt-2 bg-slate-800 hover:bg-slate-900 dark:bg-blue-600 dark:hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-all flex justify-center items-center">
-            <span>Ajukan Pendaftaran</span>
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="mulaiLoginGoogle('login')" class="px-4 py-2 text-xs md:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 transition">
+            Masuk
           </button>
-        </form>
+          <button type="button" onclick="mulaiLoginGoogle('register')" class="px-4 py-2 text-xs md:text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition">
+            Daftar Akun
+          </button>
+        </div>
       </div>
+    </nav>
+
+    <!-- Hero Utama -->
+    <section class="relative px-6 md:px-12 pt-14 pb-16 overflow-hidden">
+      <div class="max-w-5xl mx-auto text-center relative z-10">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-100 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold mb-6">
+          <span>Smart Lifestyle & Digital Wellbeing</span>
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight mb-5">
+          Kelola Kuliah Tanpa Burnout.<br>
+          <span class="text-blue-600 dark:text-blue-400">Satu Workspace untuk Akademik & Kesejahteraan Digital.</span>
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl mx-auto leading-relaxed mb-8">
+          Kelakon.edu membantu mahasiswa mengatur jadwal kuliah, tenggat tugas, penyimpanan Google Drive pribadi, serta memantau indikator beban stres harian dalam satu antarmuka terpadu.
+        </p>
+
+        <!-- 3 Pilihan Tombol Aksi -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
+          <button type="button" onclick="mulaiLoginGoogle('register')" class="w-full sm:w-auto px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-2xl shadow-lg shadow-blue-600/20 transition flex items-center justify-center gap-2">
+            <span>Daftar dengan Akun Google</span>
+          </button>
+          <button type="button" onclick="mulaiLoginGoogle('login')" class="w-full sm:w-auto px-6 py-3.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm transition">
+            Masuk (Sudah Punya Akun)
+          </button>
+          <button type="button" onclick="masukAkunDemo()" class="w-full sm:w-auto px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-2xl shadow-lg shadow-emerald-600/20 transition">
+            Coba Akun Demo
+          </button>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Baru pertama kali? Klik <b>Daftar dengan Akun Google</b> atau jelajahi fitur langsung lewat <b>Coba Akun Demo</b> tanpa login.
+        </p>
+      </div>
+    </section>
+
+    <!-- Bagian Fitur Utama -->
+    <section id="fitur-unggulan" class="px-6 md:px-12 py-12 bg-white dark:bg-slate-900 border-y border-slate-200/80 dark:border-slate-800">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black mb-4">01</div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Manajemen Kuliah & Kanban Tugas</h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Kelola mata kuliah per semester, jadwal mingguan, papan progres tugas, serta sinkronisasi tenggat waktu langsung ke Google Calendar pribadi.</p>
+              </div>
+              <div id="wellbeing-section" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center font-black mb-4">02</div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Digital Wellbeing & Anti-Burnout</h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Dilengkapi Indikator Beban Akademik otomatis, Focus & Mindful Timer (Pomodoro 25/5), serta Check-in Kondisi Harian untuk menjaga ritme belajar.</p>
+              </div>
+              <div id="privasi-section" class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black mb-4">03</div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Asisten Belajar AI & Privasi Drive</h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Pecah tugas berat menjadi langkah kecil bersama Asisten AI, sementara seluruh berkas kuliah tersimpan aman di Google Drive pribadi Anda sendiri.</p>
+              </div>
+              <div class="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black mb-4">04</div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-2">Smart Daily Digest WhatsApp</h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">Terima ringkasan jadwal kuliah dan prioritas tugas secara otomatis 1x sehari ke WhatsApp pribadi, dilengkapi pengaturan Quiet Hours agar bebas gangguan di jam istirahat.</p>
+              </div>
+            </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Landing Page -->
+    <footer class="mt-auto py-6 px-6 text-center text-xs text-slate-500 dark:text-slate-400">
+      <p class="font-bold text-slate-700 dark:text-slate-300">Kelakon.edu — Personal SIS & Digital Wellbeing Workspace</p>
+      <p class="mt-1">Dikembangkan oleh Tim Kelakon.edu</p>
+    </footer>
+  </div>
+
+  <!-- 2. KOTAK PROSES LOGIN / FORM PENDAFTARAN SSO -->
+  <div id="auth-card-wrapper" class="hidden min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md p-8 sm:p-10 rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-800 relative z-10 flex flex-col items-center">
+      
+      <div class="text-center mb-6">
+        <h1 class="text-3xl font-black text-blue-700 dark:text-blue-500 tracking-tighter mb-2">Kelakon<span class="text-slate-800 dark:text-slate-200">.edu</span></h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400 font-medium">Personal SIS Workspace</p>
+      </div>
+
+      <!-- Status Loading -->
+      <div id="auth-loading" class="flex flex-col items-center justify-center py-4 w-full">
+         <svg class="w-10 h-10 text-blue-500 animate-spin mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+         <p class="text-sm font-semibold text-slate-600 dark:text-slate-400 animate-pulse">Menghubungkan ke Akun Google...</p>
+         <button id="btn-google-login" onclick="mulaiLoginGoogle('login')" style="display:none; margin-top:16px; padding:10px 20px; background:#2563eb; color:#fff; border:none; border-radius:10px; font-weight:600; cursor:pointer;">
+           Lanjutkan dengan Akun Google
+         </button>
+      </div>
+
+      <!-- Status Pesan -->
+      <div id="auth-message-box" class="hidden flex-col items-center justify-center py-4 text-center w-full">
+         <div id="auth-icon" class="mb-4"></div>
+         <p id="auth-text" class="text-sm font-semibold text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+         <button type="button" id="btn-auth-daftar-cepat" onclick="bukaFormDaftarDariPesan()" class="hidden mt-4 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition">
+           Lanjutkan Pendaftaran Akun Baru
+         </button>
+      </div>
+
+      <!-- Form Register -->
+      <form id="form-register-sso" onsubmit="prosesRegisterSso(event); return false;" class="hidden space-y-4 w-full">
+        <div class="bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 rounded-lg p-3 flex items-start gap-3 mb-2">
+          <svg class="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <p class="text-[11px] text-blue-700 dark:text-blue-300 font-medium leading-relaxed">
+            Mendaftar berarti mengizinkan Kelakon.edu mengelola folder khusus di Google Drive pribadi Anda.
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Akun Google Anda</label>
+          <input type="text" id="reg-sso-email" readonly class="w-full px-4 py-2.5 bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-slate-500 cursor-not-allowed">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Nama Lengkap</label>
+          <input type="text" id="reg-sso-nama" required class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">No WhatsApp (Smart Digest)</label>
+          <input type="text" id="reg-sso-wa" required class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition" placeholder="Misal: 0838...">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">Buat PIN Kunci Layar (6 Angka)</label>
+          <input type="password" id="reg-sso-pin" required maxlength="6" pattern="\d{6}" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition tracking-[0.5em] text-center" placeholder="6 Angka" />
+        </div>
+        <button type="submit" id="btn-register-sso" class="w-full py-3.5 mt-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-all flex justify-center items-center">
+          <span>Daftar & Masuk Sekarang</span>
+        </button>
+      </form>
+
+      <button type="button" onclick="kembaliKeLanding()" class="mt-6 text-xs font-semibold text-slate-500 hover:text-blue-600 dark:text-slate-400 transition">
+        ← Kembali ke Halaman Utama
+      </button>
     </div>
+  </div>
+
+</div>
     <!-- VIEW LOCK SCREEN (KUNCI APLIKASI) -->
     <div id="view-lockscreen" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-50 dark:bg-slate-950 transition-colors duration-300 hidden-view">
       <div class="bg-white dark:bg-slate-900 w-full max-w-sm p-8 rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-800 relative z-10 mx-4 flex flex-col items-center text-center">
@@ -95,6 +192,12 @@
           <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-all flex justify-center items-center">
             Buka Kunci
           </button>
+        <button type="submit" class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg transition-all flex justify-center items-center">
+        Buka Kunci
+      </button>
+      <button type="button" onclick="logoutAplikasi()" class="w-full mt-2.5 py-2.5 text-xs font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 transition">
+        Keluar dari Akun
+      </button>
         </form>
       </div>
     </div>
@@ -149,7 +252,7 @@
         </a>
         <a href="#" onclick="switchView('tutor'); return false;" id="nav-tutor" class="nav-item flex items-center px-4 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-purple-50 hover:text-purple-700 dark:hover:bg-purple-900/30 dark:hover:text-purple-400 rounded-lg font-medium transition mt-1 group">
           <svg class="w-5 h-5 mr-3 text-purple-500 group-hover:animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
-          Tutor AI
+          Asisten Belajar AI
         </a>
 
         <div class="my-4 border-t border-slate-200 dark:border-slate-700"></div> <!-- Pemisah -->
@@ -163,7 +266,7 @@
         <!-- Menu Dukung Kami -->
         <a href="#" onclick="switchView('support'); return false;" id="nav-support" class="nav-item flex items-center px-4 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-900/30 dark:hover:text-rose-400 rounded-lg font-medium transition mt-1">
           <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
-          Dukung Kami
+          Bantuan & Masukan
         </a>
 
         <!-- Menu Kebijakan Privasi -->
@@ -172,9 +275,9 @@
           Kebijakan Privasi
         </a>
       </nav>
-      <!-- Footer TipsTik -->
+      <!-- Footer Kelakon.edu -->
       <div class="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 mt-auto">
-        <p class="text-[10px] text-center text-slate-400 dark:text-slate-500 font-bold tracking-widest uppercase">Developed by: TipsTik</p>
+        <p class="text-[10px] text-center text-slate-400 dark:text-slate-500 font-bold tracking-widest uppercase">Developed by: Kelakon.edu</p>
       </div>
     </aside>
 
@@ -205,6 +308,11 @@
             <svg id="icon-moon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
             <svg id="icon-sun" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
           </button>
+          <!-- Tombol Keluar (Logout) -->
+      <button onclick="logoutAplikasi()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 text-xs font-bold border border-rose-200 dark:border-rose-800/60 transition" title="Keluar dari Akun">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+        <span class="hidden sm:inline">Keluar</span>
+      </button>
         </div>
       </header>
 
@@ -538,43 +646,47 @@
       </div>
 
       <!-- VIEW 9: DUKUNG KAMI & BANTUAN -->
-      <div id="view-support" class="p-6 md:p-8 max-w-5xl mx-auto hidden-view">
-        <header class="text-center mb-10">
-          <h2 class="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Dukung & Bantuan</h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400 mt-2 max-w-2xl mx-auto">Terima kasih telah menggunakan Kelakon.edu! Dukung terus pengembangan aplikasi ini, atau hubungi kami jika Anda menemukan kendala.</p>
-        </header>
+      <!-- VIEW 9: BANTUAN & MASUKAN -->
+   <div id="view-support" class="p-6 md:p-8 max-w-5xl mx-auto hidden-view">
+     <header class="mb-8">
+       <h2 class="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Bantuan & Masukan</h2>
+       <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Panduan singkat penggunaan workspace dan saluran bantuan teknis Kelakon.edu.</p>
+     </header>
 
-        <!-- Container Grid 2 Kolom -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          <!-- KARTU 1: TIKTOK (SUDAH ADA) -->
-          <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm text-center flex flex-col items-center justify-center hover:shadow-md transition">
-            <div class="w-16 h-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center mb-5 shadow-inner">
-              <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-5.2 1.74 2.89 2.89 0 012.31-4.64 2.93 2.93 0 01.88.13V9.4a6.84 6.84 0 00-1-.05A6.33 6.33 0 005 20.1a6.34 6.34 0 0010.86-4.43v-7a8.16 8.16 0 004.77 1.52v-3.4a4.85 4.85 0 01-1.04-.1z"></path></svg>
-            </div>
-            <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Follow TikTok Kami</h3>
-            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">Dapatkan konten edukasi, tips teknologi, serta update fitur terbaru Kelakon langsung di FYP-mu!</p>
-            <a href="https://tiktok.com/@tips.tik22" target="_blank" class="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold rounded-xl transition flex items-center justify-center w-full md:w-auto">
-              Kunjungi @tipstik
-            </a>
-          </div>
+     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+       <!-- Panduan Singkat 3 Fitur Utama -->
+       <div class="lg:col-span-2 bg-white dark:bg-slate-800 p-6 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
+         <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 border-b border-slate-100 dark:border-slate-700 pb-3">Pertanyaan yang Sering Diajukan</h3>
 
-          <!-- KARTU 2: WHATSAPP BANTUAN (BARU) -->
-          <div class="bg-white dark:bg-slate-800 p-8 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm text-center flex flex-col items-center justify-center hover:shadow-md transition">
-            <div class="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-5 shadow-inner">
-              <svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
-            </div>
-            <h3 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Pusat Bantuan</h3>
-            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">Mengalami kendala, menemukan bug, atau butuh bantuan terkait penggunaan aplikasi? Hubungi admin kami.</p>
-            <!-- Ganti angka 6281234567890 di bawah ini dengan nomor asli Kelakon/TipsTik -->
-            <a href="https://wa.me/6283173194754" target="_blank" class="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold rounded-xl transition flex items-center justify-center w-full md:w-auto">
-              Chat WhatsApp Admin
-            </a>
-          </div>
+         <div>
+           <h4 class="text-sm font-bold text-blue-600 dark:text-blue-400">1. Di mana file tugas dan materi saya disimpan?</h4>
+           <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Seluruh berkas yang Anda unggah otomatis tersimpan di dalam folder <b>Kelakon Workspace</b> pada akun Google Drive pribadi Anda sendiri, bukan di server luar.</p>
+         </div>
 
-        </div>
-        <p class="text-center text-xs text-slate-400 mt-8">Platform lainnya (Instagram, YouTube) akan segera menyusul!</p>
-      </div>
+         <div>
+           <h4 class="text-sm font-bold text-indigo-600 dark:text-indigo-400">2. Bagaimana cara kerja Smart Digest & Quiet Hours?</h4>
+           <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Atur nomor WhatsApp dan jam kirim di menu <b>Profil Saya</b>. Sistem akan mengirimkan 1 ringkasan jadwal & prioritas tugas harian serta menahan notifikasi selama jam istirahat (<i>Quiet Hours</i>).</p>
+         </div>
+
+         <div>
+           <h4 class="text-sm font-bold text-emerald-600 dark:text-emerald-400">3. Bagaimana menyinkronkan jadwal ke Google Calendar?</h4>
+           <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Buka menu <b>Penunjang Kuliah</b> atau <b>Kalender Akademik</b>, lalu klik tombol <b>Sinkron ke Kalender</b> di pojok kanan atas untuk menambahkan tenggat tugas dan agenda ke Google Calendar Anda.</p>
+         </div>
+       </div>
+
+       <!-- Kartu Kontak WhatsApp Resmi -->
+       <div class="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm text-center flex flex-col items-center justify-center">
+         <div class="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-5 shadow-inner">
+           <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+         </div>
+         <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-2">Hubungi Tim Kelakon.edu</h3>
+         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-6">Menemukan kendala teknis, bug tampilan, atau ingin menyampaikan saran pengembangan fitur? Kirim pesan langsung melalui WhatsApp.</p>
+         <a href="https://wa.me/6283173194754" target="_blank" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center justify-center">
+           Kirim Pesan via WhatsApp
+         </a>
+       </div>
+     </div>
+   </div>
 
       <!-- VIEW 2: DETAIL MATA KULIAH -->
       <div id="view-detail" class="p-4 md:p-8 max-w-6xl mx-auto hidden-view flex flex-col min-h-full">
@@ -834,20 +946,57 @@
         </div>
       </div>
       <!-- VIEW 7: TUTOR AI -->
-      <div id="view-tutor" class="p-8 max-w-6xl mx-auto hidden-view">
-        <header class="mb-8 flex justify-between items-end">
-          <div>
-            <h2 class="text-3xl font-bold text-slate-800 tracking-tight">Tutor AI Pribadi</h2>
-            <p class="text-sm text-slate-500 mt-1">Asisten cerdas NotebookLM untuk setiap mata kuliah.</p>
-          </div>
-        </header>
+      <!-- VIEW 7: ASISTEN BELAJAR & PEMECAH TUGAS AI -->
+   <div id="view-tutor" class="p-6 md:p-8 max-w-5xl mx-auto hidden-view">
+     <header class="mb-8">
+       <div class="inline-flex items-center px-3 py-1 rounded-full bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-bold mb-2">
+         AI Study Companion & Anti-Overwhelm
+       </div>
+       <h2 class="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">Asisten Belajar & Pemecah Tugas AI</h2>
+       <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Ubah catatan panjang menjadi ringkasan inti atau pecah tugas berat menjadi langkah kecil yang ringan dikerjakan.</p>
+     </header>
 
-        <div id="tutor-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          <div class="col-span-full text-center text-sm font-medium text-slate-400 py-12 bg-slate-50 border border-dashed border-slate-300 rounded-xl animate-pulse">
-            Memuat daftar asisten AI...
-          </div>
-        </div>
-      </div>
+     <div class="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-5">
+       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+         <div>
+           <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Konteks Mata Kuliah (Opsional)</label>
+           <select id="ai-pilih-matkul" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-purple-500 transition">
+             <option value="">-- Umum / Semua Mata Kuliah --</option>
+           </select>
+         </div>
+         <div>
+           <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Pilih Mode Bantuan AI</label>
+           <select id="ai-mode" class="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:border-purple-500 transition">
+             <option value="pecah_tugas">Pecah Tugas Berat (4-5 Langkah Ringan)</option>
+             <option value="ringkas">Ringkas Catatan / Materi Kuliah</option>
+             <option value="kuis">Buat 3 Soal Latihan & Kunci Jawaban</option>
+           </select>
+         </div>
+       </div>
+
+       <div>
+         <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1.5">Tempel Instruksi Tugas atau Catatan Materi</label>
+         <textarea id="ai-teks-input" rows="5" class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:border-purple-500 transition leading-relaxed" placeholder="Contoh: Buat makalah analisis dampak digital fatigue pada mahasiswa beserta studi kasus dan solusinya minimal 1500 kata dikumpulkan hari Jumat..."></textarea>
+       </div>
+
+       <div class="flex justify-end">
+         <button type="button" onclick="prosesTanyaAsistenAi()" id="btn-kirim-ai" class="w-full md:w-auto px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+           <span>Proses dengan Asisten AI</span>
+         </button>
+       </div>
+     </div>
+
+     <!-- Kotak Hasil Respons AI -->
+     <div id="ai-hasil-box" class="hidden mt-6 bg-white dark:bg-slate-800 p-6 md:p-8 rounded-2xl border border-purple-200 dark:border-purple-800/60 shadow-sm">
+       <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100 dark:border-slate-700">
+         <h3 class="text-sm font-bold text-purple-700 dark:text-purple-400 uppercase tracking-wider">Hasil Analisis Asisten AI</h3>
+         <button type="button" onclick="salinHasilAi()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-lg transition">
+           Salin Teks
+         </button>
+       </div>
+       <div id="ai-hasil-teks" class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap"></div>
+     </div>
+   </div>
 
       <!-- VIEW 10: KEBIJAKAN PRIVASI -->
       <div id="view-privacy" class="p-6 md:p-8 max-w-4xl mx-auto hidden-view">
@@ -859,8 +1008,8 @@
         <div class="bg-white dark:bg-slate-800 p-6 md:p-8 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm text-sm text-slate-600 dark:text-slate-300 leading-relaxed space-y-4">
           <p><strong>1. Pengumpulan & Penggunaan Data</strong><br>Sistem Kelakon.edu menggunakan autentikasi Google OAuth untuk mengidentifikasi akun Anda. Kami hanya membaca alamat email Anda untuk keperluan pembuatan Personal Workspace. Kami tidak mengumpulkan password Anda.</p>
           <p><strong>2. Penyimpanan & Keamanan Data (Google Drive)</strong><br>Seluruh file tugas, pamflet event, dan folder mata kuliah akan disimpan langsung di dalam <b>Google Drive pribadi Anda</b> (memotong kuota 15GB Anda sendiri). Sistem kami tidak memiliki akses untuk membaca file pribadi lain di luar folder aplikasi "Kelakon Workspace".</p>
-          <p><strong>3. Perangkat Umum & Keamanan Sesi</strong><br>Aplikasi ini <b>tidak memiliki tombol Logout paksa</b> demi kepatuhan terhadap sistem OAuth Google. <b>PENTING:</b> Jika Anda menggunakan perangkat umum (komputer lab, warnet, dll), pastikan Anda melakukan <i>Logout Akun Google/Gmail Anda dari browser tersebut</i> setelah selesai menggunakan aplikasi ini untuk mencegah akses tidak sah oleh orang lain.</p>
-          <p><strong>4. Hak Pencabutan Akses & Penghapusan</strong><br>Anda berhak mencabut izin akses aplikasi ini kapan saja melalui halaman <i>Google Account Permissions</i>. Anda juga berhak meminta penghapusan seluruh data akun (profil dan jadwal) dari database kami dengan menghubungi administrator (TipsTik) melalui <a href="https://wa.me/6283173194754" target="_blank" class="text-blue-600 dark:text-blue-400 font-bold hover:underline">WhatsApp (+62 831-7319-4754)</a>.</p>
+          <p><strong>3. Keamanan Sesi, Kunci Layar PIN & Tombol Keluar</strong><br>Sesi masuk disimpan sementara di peramban lokal Anda agar tidak terputus saat halaman dimuat ulang. Anda dapat menggunakan fitur <b>Kunci Layar (PIN)</b> saat meninggalkan perangkat sejenak, atau menekan tombol <b>Keluar</b> di pojok kanan atas untuk menghapus sesi akses dari peramban secara langsung.</p>
+          <p><strong>4. Hak Pencabutan Akses & Penghapusan</strong><br>Anda berhak mencabut izin akses aplikasi ini kapan saja melalui halaman <i>Google Account Permissions</i>. Anda juga berhak meminta penghapusan seluruh data akun (profil dan jadwal) dari database kami dengan menghubungi administrator (Kelakon.edu) melalui <a href="https://wa.me/6283173194754" target="_blank" class="text-blue-600 dark:text-blue-400 font-bold hover:underline">WhatsApp (+62 831-7319-4754)</a>.</p>
           <div class="mt-8 p-4 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-bold text-center">
             Dengan tetap mengakses dan menggunakan Kelakon.edu, Anda dianggap telah membaca, memahami, dan menyetujui seluruh kebijakan ini.
           </div>
