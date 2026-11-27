@@ -159,6 +159,25 @@ function doPost(e) {
       case 'tanyaAsistenAi':
         hasil = tanyaAsistenAi(args[0], args[1], args[2]);
         break;
+      case 'getAdminDashboardData':
+        hasil = getAdminDashboardData(emailUser);
+        break;
+      case 'adminUpdateUser':
+        hasil = adminUpdateUser(emailUser, args[0], args[1], args[2]);
+        break;
+      case 'adminSimpanBroadcast':
+        hasil = adminSimpanBroadcast(emailUser, args[0], args[1], args[2]);
+        break;
+      case 'adminCekKesehatanSistem':
+        hasil = adminCekKesehatanSistem(emailUser);
+        break;
+      case 'adminTestKirimWa':
+        hasil = adminTestKirimWa(emailUser, args[0]);
+        break;
+      case 'adminTambahEventKurasi':
+        hasil = adminTambahEventKurasi(emailUser, args[0]);
+        break;
+      
       default:
         throw new Error('Action tidak dikenali di Gateway: ' + payload.action);
     }
@@ -337,46 +356,75 @@ function getProfilUserAktif(emailAktif) {
 }
 
 function simpanProfilData(payload) {
-  try {
-    const resBaca = panggilAPI("BACA_SHEET", "PROFIL_PENGGUNA");
-    let barisTarget = -1;
-    const uidTarget = payload.uid.toString().trim().toLowerCase();
-
-    if (resBaca.sukses && resBaca.data) {
-      for (let i = 0; i < resBaca.data.length; i++) {
-        let uidSheet = resBaca.data[i][0] ? resBaca.data[i][0].toString().trim().toLowerCase() : "";
-        if (uidSheet === uidTarget) {
-          barisTarget = i + 1;
-          break;
-        }
-      }
-    }
-
-    if (barisTarget !== -1) {
-      const updates = [
-        { baris: barisTarget, kolom: 2, nilai: payload.nama },
-        { baris: barisTarget, kolom: 3, nilai: payload.noWa },
-        { baris: barisTarget, kolom: 4, nilai: payload.emailPribadi },
-        { baris: barisTarget, kolom: 5, nilai: payload.alamat },
-        { baris: barisTarget, kolom: 6, nilai: payload.prodi },
-        { baris: barisTarget, kolom: 7, nilai: payload.fakultas },
-        { baris: barisTarget, kolom: 8, nilai: payload.universitas },
-        { baris: barisTarget, kolom: 9, nilai: payload.digestAktif || "AKTIF" },
-        { baris: barisTarget, kolom: 10, nilai: payload.jamDigest || "07:00" },
-        { baris: barisTarget, kolom: 11, nilai: payload.quietHours || "21:00 - 06:00" }
-      ];
-      return panggilAPI("UPDATE_MULTI_SEL", "PROFIL_PENGGUNA", { updates: updates });
-    } else {
-      const dataBaris = [
-        payload.uid, payload.nama, payload.noWa, payload.emailPribadi,
-        payload.alamat, payload.prodi, payload.fakultas, payload.universitas,
-        payload.digestAktif || "AKTIF", payload.jamDigest || "07:00", payload.quietHours || "21:00 - 06:00"
-      ];
-      return panggilAPI("TAMBAH_BARIS", "PROFIL_PENGGUNA", { dataBaris: dataBaris });
-    }
-  } catch (e) {
-    return { sukses: false, pesan: e.message };
+  if (!payload || !payload.uid) {
+    return { sukses: false, pesan: 'ID Pengguna tidak valid.' };
   }
+
+  const uid = String(payload.uid).trim();
+  const jamBersih = formatJamSheets_(payload.jamDigest, '07:00');
+  const waBersih = String(payload.noWa || '').replace(/^'/, '').trim();
+  const pinBaru = String(payload.pinBaru || '').trim();
+
+  if (pinBaru && !/^\d{6}$/.test(pinBaru)) {
+    return { sukses: false, pesan: 'PIN baru harus terdiri dari tepat 6 digit angka.' };
+  }
+
+  // 1. Simpan ke PROFIL_PENGGUNA
+  const profilRows = panggilAPI('BACA_SHEET', 'PROFIL_PENGGUNA').data || [];
+  let barisProfil = -1;
+  for (let i = 1; i < profilRows.length; i++) {
+    if (String(profilRows[i][0]).trim() === uid) {
+      barisProfil = i + 1;
+      break;
+    }
+  }
+
+  const dataProfilBaru = [
+    uid,
+    payload.nama || '',
+    waBersih ? "'" + waBersih : '',
+    payload.emailPribadi || '',
+    payload.alamat || '',
+    payload.prodi || '',
+    payload.fakultas || '',
+    payload.universitas || '',
+    payload.digestAktif || 'AKTIF',
+    "'" + jamBersih,
+    payload.quietHours || '21:00 - 06:00'
+  ];
+
+  if (barisProfil > 0) {
+    const updates = dataProfilBaru.map((val, idx) => ({
+      baris: barisProfil,
+      kolom: idx + 1,
+      nilai: val
+    }));
+    panggilAPI('UPDATE_MULTI_SEL', 'PROFIL_PENGGUNA', { updates: updates });
+  } else {
+    panggilAPI('TAMBAH_BARIS', 'PROFIL_PENGGUNA', { dataBaris: dataProfilBaru });
+  }
+
+  // 2. Sinkronkan Nama, WA, dan PIN Baru (jika diisi) ke sheet USERS
+  const userRows = panggilAPI('BACA_SHEET', 'USERS').data || [];
+  for (let i = 1; i < userRows.length; i++) {
+    if (String(userRows[i][0]).trim() === uid) {
+      const userUpdates = [
+        { baris: i + 1, kolom: 2, nilai: payload.nama || userRows[i][1] },
+        { baris: i + 1, kolom: 4, nilai: waBersih ? "'" + waBersih : '' }
+      ];
+      if (pinBaru) {
+        userUpdates.push({ baris: i + 1, kolom: 8, nilai: "'" + pinBaru });
+      }
+      panggilAPI('UPDATE_MULTI_SEL', 'USERS', { updates: userUpdates });
+      break;
+    }
+  }
+
+  return {
+    sukses: true,
+    pinDiubah: Boolean(pinBaru),
+    pesan: pinBaru ? 'Profil dan PIN kunci layar baru berhasil disimpan.' : 'Data profil berhasil diperbarui.'
+  };
 }
 
 function getPengumumanGlobal() {
@@ -641,7 +689,7 @@ function getEventData(idUser) {
   const data = panggilAPI("BACA_SHEET", "EVENT_SEMINAR").data;
   const events = [];
   for (let i = 1; i < data.length; i++) {
-    if (idUser && data[i][0] !== idUser) continue;
+    if (idUser && data[i][0] !== idUser && data[i][0] !== 'GLOBAL') continue;
     if (data[i][1]) events.push({ id: data[i][1], nama: data[i][2], kategori: data[i][3], tanggal: String(data[i][4]), waktuTempat: data[i][5] || "", status: data[i][6] || "", urlPamflet: data[i][7] || "", linkDaftar: data[i][8] || "", tanggalSelesai: String(data[i][9]) });
   }
   return events.reverse();
@@ -881,44 +929,393 @@ function jalankanSmartDigestHarian() {
 // =========================================================================
 // MODUL ASISTEN BELAJAR & PEMECAH TUGAS AI (GEMINI API)
 // =========================================================================
-function tanyaAsistenAi(mode, matkul, teksInput) {
-  const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY belum diatur di Properti Skrip Kelakon Gateway.');
-  }
-  if (!teksInput || teksInput.trim().length < 5) {
-    throw new Error('Masukkan catatan materi atau deskripsi tugas terlebih dahulu.');
+function tanyaAsistenAi(mode, namaMatkul, teksInput) {
+  if (!teksInput || String(teksInput).trim().length < 5) {
+    throw new Error('Teks materi atau instruksi tugas terlalu singkat.');
   }
 
-  const konteksMatkul = matkul ? ` pada mata kuliah "${matkul}"` : '';
+  const konteksMatkul = namaMatkul ? `Mata Kuliah: ${namaMatkul}\n` : '';
   let instruksi = '';
 
-  if (mode === 'pecah_tugas') {
-    instruksi = `Kamu adalah asisten akademik berbasis Digital Wellbeing. Pecah deskripsi tugas${konteksMatkul} berikut menjadi 4 sampai 5 langkah kecil (micro-tasks) yang konkret, ringan dikerjakan satu per satu agar mahasiswa tidak stres atau kewalahan, lengkap dengan estimasi waktu tiap langkah dalam bahasa Indonesia yang suportif:\n\n${teksInput}`;
+  if (mode === 'ringkas') {
+    instruksi = 'Ringkas catatan materi kuliah berikut menjadi poin-poin inti yang mudah dipelajari dalam bahasa Indonesia yang jelas:\n\n';
   } else if (mode === 'kuis') {
-    instruksi = `Buat 3 soal latihan evaluasi singkat (pilihan ganda atau isian singkat) beserta kunci jawaban dan pembahasan ringkasnya dari materi${konteksMatkul} berikut dalam bahasa Indonesia:\n\n${teksInput}`;
+    instruksi = 'Buatkan 3 soal latihan pemahaman beserta kunci jawaban singkat berdasarkan materi berikut dalam bahasa Indonesia:\n\n';
   } else {
-    instruksi = `Ringkas catatan atau materi kuliah${konteksMatkul} berikut menjadi poin-poin inti yang terstruktur, jelas, dan mudah dipelajari kembali dalam bahasa Indonesia:\n\n${teksInput}`;
+    instruksi = 'Pecah tugas kuliah yang terasa berat berikut menjadi 4 sampai 5 langkah kerja kecil yang ringan, bertahap, dan mudah langsung dikerjakan (lengkap dengan estimasi waktu tiap langkah) dalam bahasa Indonesia:\n\n';
   }
 
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey);
-  const res = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({
-      contents: [{ parts: [{ text: instruksi }] }]
-    }),
-    muteHttpExceptions: true
+  const hasil = panggilGeminiDenganFallback_(konteksMatkul + instruksi + String(teksInput).trim());
+  return {
+    sukses: true,
+    model: hasil.model,
+    jawaban: hasil.jawaban
+  };
+}
+
+function formatJamSheets_(val, defaultJam = '07:00') {
+  if (!val) return defaultJam;
+  if (val instanceof Date && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, 'Asia/Jakarta', 'HH:mm');
+  }
+  const str = String(val).replace(/^'/, '').trim();
+  if (!str) return defaultJam;
+  if (str.includes('T') || str.startsWith('1899')) {
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, 'Asia/Jakarta', 'HH:mm');
+    }
+  }
+  const match = str.match(/^(\d{1,2})[:.](\d{2})/);
+  if (match) {
+    return match[1].padStart(2, '0') + ':' + match[2];
+  }
+  return defaultJam;
+}
+
+function panggilGeminiDenganFallback_(promptTeks) {
+  const geminiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+  if (!geminiKey) {
+    throw new Error('GEMINI_API_KEY belum diatur di Properti Skrip.');
+  }
+
+  const daftarModel = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
+  let errorTerakhir = 'Gagal menghubungi Gemini API.';
+
+  for (let i = 0; i < daftarModel.length; i++) {
+    const model = daftarModel[i];
+    const t0 = Date.now();
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(geminiKey);
+    const res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        contents: [{ parts: [{ text: promptTeks }] }]
+      }),
+      muteHttpExceptions: true
+    });
+
+    const kode = res.getResponseCode();
+    const bodyText = res.getContentText();
+
+    if (kode === 200) {
+      const json = JSON.parse(bodyText);
+      const teksJawaban = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      return {
+        model: model,
+        latensi: Date.now() - t0,
+        jawaban: teksJawaban.trim()
+      };
+    }
+
+    try {
+      const errJson = JSON.parse(bodyText);
+      errorTerakhir = `HTTP ${kode} (${model}): ${errJson?.error?.message || bodyText}`;
+    } catch (e) {
+      errorTerakhir = `HTTP ${kode} (${model})`;
+    }
+
+    // Jika bukan 404 (misal API key salah / kuota habis), hentikan perulangan
+    if (kode !== 404) break;
+  }
+
+  throw new Error(errorTerakhir);
+}
+
+// =========================================================================
+// MODUL ADMINISTRATOR (KELAKON HQ)
+// =========================================================================
+function verifikasiAdmin_(emailUser) {
+  if (!emailUser) throw new Error('Email sesi tidak terdeteksi.');
+  const users = panggilAPI('BACA_SHEET', 'USERS').data || [];
+  for (let i = 1; i < users.length; i++) {
+    const emailRow = users[i][2] ? String(users[i][2]).trim().toLowerCase() : '';
+    if (emailRow === emailUser.toLowerCase()) {
+      const status = String(users[i][4] || '').trim().toUpperCase();
+      const role = String(users[i][6] || 'USER').trim().toUpperCase();
+      if (status !== 'AKTIF' || role !== 'ADMIN') {
+        throw new Error('Akses ditolak: Akun Anda tidak memiliki hak akses Administrator.');
+      }
+      return { id: users[i][0], nama: users[i][1], email: emailRow };
+    }
+  }
+  throw new Error('Akses ditolak: Akun Administrator tidak ditemukan.');
+}
+
+function getAdminDashboardData(emailUser) {
+  const admin = verifikasiAdmin_(emailUser);
+
+  const db = panggilAPI('BACA_BANYAK_SHEET', '', {
+    sheetNames: ['USERS', 'PROFIL_PENGGUNA', 'MATA_KULIAH', 'TUGAS_MATERI', 'EVENT_SEMINAR']
+  }).data;
+
+  const usersRaw = (db['USERS'] || []).slice(1);
+  const profilRaw = (db['PROFIL_PENGGUNA'] || []).slice(1);
+  const matkulRaw = (db['MATA_KULIAH'] || []).slice(1);
+  const tugasRaw = (db['TUGAS_MATERI'] || []).slice(1);
+  const eventRaw = (db['EVENT_SEMINAR'] || []).slice(1);
+
+  // Peta profil berdasarkan UID
+  const mapProfil = {};
+  let digestAktifCount = 0;
+  const distribusiJamDigest = { '06:00': 0, '07:00': 0, '08:00': 0, '19:00': 0, '20:00': 0 };
+  const sebaranUniversitas = {};
+
+  profilRaw.forEach(p => {
+    const uid = String(p[0] || '').trim();
+    if (!uid) return;
+    const univ = String(p[7] || 'Belum Diisi').trim() || 'Belum Diisi';
+    const digestStatus = String(p[8] || 'AKTIF').trim().toUpperCase();
+    const jam = formatJamSheets_(p[9], '07:00');
+
+    mapProfil[uid] = {
+      noWa: String(p[2] || '').replace(/^'/, ''),
+      universitas: univ,
+      prodi: String(p[5] || '-'),
+      digestAktif: digestStatus,
+      jamDigest: jam,
+      quietHours: String(p[10] || '21:00 - 06:00')
+    };
+
+    if (digestStatus === 'AKTIF') digestAktifCount++;
+    if (distribusiJamDigest[jam] !== undefined) distribusiJamDigest[jam]++;
+    else distribusiJamDigest[jam] = 1;
+
+    sebaranUniversitas[univ] = (sebaranUniversitas[univ] || 0) + 1;
   });
 
-  const json = JSON.parse(res.getContentText());
-  if (res.getResponseCode() !== 200 || !json.candidates || !json.candidates[0]) {
-    const errMsg = (json.error && json.error.message) ? json.error.message : 'Gagal memproses respons dari Gemini AI.';
-    throw new Error(errMsg);
+  // Hitung metadata aktivitas per user (tanpa menyentuh folder/file Drive)
+  const countMatkulUser = {};
+  matkulRaw.forEach(m => {
+    const uid = String(m[0] || '').trim();
+    if (uid && m[1]) countMatkulUser[uid] = (countMatkulUser[uid] || 0) + 1;
+  });
+
+  let totalTugas = 0;
+  let tugasSelesai = 0;
+  const countTugasUser = {};
+  tugasRaw.forEach(t => {
+    const uid = String(t[0] || '').trim();
+    if (uid && t[4] === 'Tugas') {
+      totalTugas++;
+      countTugasUser[uid] = (countTugasUser[uid] || 0) + 1;
+      if (t[6] === 'Selesai') tugasSelesai++;
+    }
+  });
+
+  let userAktif = 0;
+  let userNonaktif = 0;
+  const daftarUsers = usersRaw
+    .filter(u => u[0] && u[2])
+    .map(u => {
+      const uid = String(u[0]).trim();
+      const status = String(u[4] || 'AKTIF').trim().toUpperCase();
+      if (status === 'AKTIF') userAktif++;
+      else userNonaktif++;
+
+      const prof = mapProfil[uid] || {};
+      return {
+        id: uid,
+        nama: String(u[1] || '-'),
+        email: String(u[2] || '-'),
+        noWa: prof.noWa || String(u[3] || '').replace(/^'/, '') || '-',
+        status: status,
+        role: String(u[6] || 'USER').trim().toUpperCase(),
+        universitas: prof.universitas || 'Belum Diisi',
+        prodi: prof.prodi || '-',
+        digestAktif: prof.digestAktif || 'AKTIF',
+        jamDigest: prof.jamDigest || '07:00',
+        jumlahMatkul: countMatkulUser[uid] || 0,
+        jumlahTugas: countTugasUser[uid] || 0
+      };
+    });
+
+  const eventsKurasi = eventRaw
+    .filter(e => String(e[0] || '').trim() === 'GLOBAL' && e[1])
+    .map(e => ({
+      id: e[1],
+      nama: e[2],
+      kategori: e[3],
+      tanggal: String(e[4] || ''),
+      waktuTempat: e[5] || '',
+      status: e[6] || 'Akan Datang',
+      linkDaftar: e[8] || ''
+    }))
+    .reverse();
+
+  const broadcast = getPengumumanGlobal();
+
+  return {
+    admin: admin,
+    statistik: {
+      totalUser: daftarUsers.length,
+      userAktif: userAktif,
+      userNonaktif: userNonaktif,
+      totalMatkul: matkulRaw.filter(m => m[1]).length,
+      totalTugas: totalTugas,
+      tugasSelesai: tugasSelesai,
+      tugasAktif: totalTugas - tugasSelesai,
+      digestAktifCount: digestAktifCount,
+      distribusiJamDigest: distribusiJamDigest,
+      sebaranUniversitas: sebaranUniversitas
+    },
+    broadcast: broadcast,
+    users: daftarUsers,
+    eventsKurasi: eventsKurasi
+  };
+}
+
+function adminUpdateUser(emailUser, targetUserId, aksi, nilaiBaru) {
+  verifikasiAdmin_(emailUser);
+  const data = panggilAPI('BACA_SHEET', 'USERS').data || [];
+
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]).trim() === String(targetUserId).trim()) {
+      const baris = i + 1;
+      if (aksi === 'STATUS') {
+        panggilAPI('UPDATE_MULTI_SEL', 'USERS', {
+          updates: [{ baris: baris, kolom: 5, nilai: String(nilaiBaru).toUpperCase() }]
+        });
+        return { sukses: true, pesan: 'Status pengguna diperbarui menjadi ' + nilaiBaru };
+      } else if (aksi === 'ROLE') {
+        panggilAPI('UPDATE_MULTI_SEL', 'USERS', {
+          updates: [{ baris: baris, kolom: 7, nilai: String(nilaiBaru).toUpperCase() }]
+        });
+        return { sukses: true, pesan: 'Hak akses pengguna diubah menjadi ' + nilaiBaru };
+      } else if (aksi === 'RESET_PIN') {
+        panggilAPI('UPDATE_MULTI_SEL', 'USERS', {
+          updates: [{ baris: baris, kolom: 8, nilai: '123456' }]
+        });
+        return { sukses: true, pesan: 'PIN kunci layar pengguna berhasil direset ke 123456.' };
+      }
+      throw new Error('Aksi pembaruan user tidak dikenali.');
+    }
+  }
+  throw new Error('ID Pengguna tidak ditemukan di database.');
+}
+
+function adminSimpanBroadcast(emailUser, judul, pesan, aktif) {
+  verifikasiAdmin_(emailUser);
+  const statusTeks = aktif ? 'AKTIF' : 'NONAKTIF';
+  const judulFinal = aktif ? String(judul || '').trim() : '';
+  const pesanFinal = aktif ? String(pesan || '').trim() : '';
+
+  const sheetData = panggilAPI('BACA_SHEET', 'BROADCAST').data || [];
+  if (sheetData.length >= 2) {
+    panggilAPI('UPDATE_MULTI_SEL', 'BROADCAST', {
+      updates: [
+        { baris: 2, kolom: 1, nilai: judulFinal },
+        { baris: 2, kolom: 2, nilai: pesanFinal },
+        { baris: 2, kolom: 3, nilai: statusTeks }
+      ]
+    });
+  } else {
+    panggilAPI('TAMBAH_BARIS', 'BROADCAST', {
+      dataBaris: [judulFinal, pesanFinal, statusTeks]
+    });
+  }
+  return {
+    sukses: true,
+    pesan: aktif ? 'Pengumuman global berhasil ditayangkan!' : 'Banner pengumuman global disembunyikan.'
+  };
+}
+
+function adminCekKesehatanSistem(emailUser) {
+  verifikasiAdmin_(emailUser);
+  const props = PropertiesService.getScriptProperties();
+  const geminiKey = props.getProperty('GEMINI_API_KEY');
+  const fonnteToken = props.getProperty('FONNTE_TOKEN');
+
+  // 1. Cek Koneksi Gemini API (dengan fallback model)
+let statusGemini = { aktif: false, pesan: 'GEMINI_API_KEY belum diatur' };
+try {
+  const tesGem = panggilGeminiDenganFallback_('Balas satu kata: OK');
+  statusGemini = {
+    aktif: true,
+    pesan: `Terhubung — ${tesGem.model} (${tesGem.latensi} ms)`
+  };
+} catch (e) {
+  statusGemini = { aktif: false, pesan: e.message };
+}
+
+  // 2. Cek Koneksi Perangkat & Kuota Fonnte WhatsApp API
+  let statusFonnte = { aktif: false, pesan: 'FONNTE_TOKEN belum diatur', kuota: '-' };
+  if (fonnteToken) {
+    try {
+      const resFon = UrlFetchApp.fetch('https://api.fonnte.com/device', {
+        method: 'post',
+        headers: { Authorization: fonnteToken },
+        muteHttpExceptions: true
+      });
+      const jsonFon = JSON.parse(resFon.getContentText());
+      const terhubung = jsonFon.device_status === 'connect' || jsonFon.status === true;
+      statusFonnte = {
+        aktif: terhubung,
+        pesan: terhubung ? `Terhubung (${jsonFon.device || 'Device Aktif'})` : (jsonFon.reason || 'Perangkat terputus'),
+        kuota: jsonFon.quota !== undefined ? String(jsonFon.quota) : 'Tersedia'
+      };
+    } catch (e) {
+      statusFonnte = { aktif: false, pesan: e.message, kuota: '-' };
+    }
   }
 
   return {
-    sukses: true,
-    jawaban: json.candidates[0].content.parts[0].text
+    dbApi: { aktif: true, pesan: 'Terhubung (Kelakon DB API)' },
+    gemini: statusGemini,
+    fonnte: statusFonnte
   };
+}
+
+function adminTestKirimWa(emailUser, noWaTujuan) {
+  verifikasiAdmin_(emailUser);
+  const fonnteToken = PropertiesService.getScriptProperties().getProperty('FONNTE_TOKEN');
+  if (!fonnteToken) throw new Error('FONNTE_TOKEN belum diatur di Properti Skrip.');
+  if (!noWaTujuan || String(noWaTujuan).trim().length < 9) {
+    throw new Error('Masukkan nomor WhatsApp tujuan yang valid.');
+  }
+
+  const pesanUji = [
+    '*Kelakon.edu — Uji Coba Smart Daily Digest*',
+    'Halo! Ini adalah pesan pengujian sistem notifikasi otomatis dari panel admin *Kelakon HQ*.',
+    '',
+    '• Status Gateway: Aktif & Terhubung',
+    '• Mode Anti-FOMO & Quiet Hours: Siap digunakan',
+    '',
+    '_Pesan dikirim dari Kelakon HQ Admin Console._'
+  ].join('\n');
+
+  const res = UrlFetchApp.fetch('https://api.fonnte.com/send', {
+    method: 'post',
+    headers: { Authorization: fonnteToken },
+    payload: { target: String(noWaTujuan).trim(), message: pesanUji },
+    muteHttpExceptions: true
+  });
+  const json = JSON.parse(res.getContentText());
+  if (!json.status) {
+    throw new Error(json.reason || 'Gagal mengirim pesan uji coba ke Fonnte.');
+  }
+  return { sukses: true, pesan: 'Pesan uji coba Smart Digest berhasil dikirim ke ' + noWaTujuan };
+}
+
+function adminTambahEventKurasi(emailUser, formEvent) {
+  verifikasiAdmin_(emailUser);
+  if (!formEvent || !formEvent.namaEvent || !formEvent.tanggal) {
+    throw new Error('Nama kegiatan dan tanggal mulai wajib diisi.');
+  }
+  const newId = 'EV-HQ-' + new Date().getTime();
+  panggilAPI('TAMBAH_BARIS', 'EVENT_SEMINAR', {
+    dataBaris: [
+      'GLOBAL',
+      newId,
+      formEvent.namaEvent,
+      formEvent.kategori || 'Seminar',
+      formEvent.tanggal,
+      formEvent.waktuTempat || 'Daring',
+      'Akan Datang',
+      formEvent.urlPamflet || '',
+      formEvent.linkDaftar || '',
+      formEvent.tanggalSelesai || ''
+    ]
+  });
+  return { sukses: true, pesan: 'Agenda rekomendasi berhasil dipublikasikan ke seluruh mahasiswa!' };
 }

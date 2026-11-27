@@ -112,7 +112,7 @@ function mulaiLoginGoogle(mode = 'login') {
     tampilkanToast('info', 'Menyiapkan layanan Google, silakan klik Lanjutkan...');
     return;
   }
-  tokenClient.requestAccessToken({ prompt: 'consent' });
+  tokenClient.requestAccessToken({ prompt: '' });
 }
 
 // 3. Keluar (Logout) Penuh dari Aplikasi
@@ -1729,35 +1729,49 @@ async function prosesRegisterSso(e) {
   }
 
   function prosesSimpanProfil(e) {
-   if (e) e.preventDefault(); 
-   tampilkanToast("info", "Menyimpan data profil...");
+  if (e) e.preventDefault();
 
-   const payload = {
-   uid: currentUserId,
-   nama: document.getElementById('profil-nama').value,
-   noWa: document.getElementById('profil-wa').value,
-   emailPribadi: document.getElementById('profil-email').value,
-   alamat: document.getElementById('profil-alamat').value,
-   prodi: document.getElementById('profil-prodi').value,
-   fakultas: document.getElementById('profil-fakultas').value,
-   universitas: document.getElementById('profil-universitas').value,
-   digestAktif: document.getElementById('profil-digest-aktif').value,
-   jamDigest: document.getElementById('profil-jam-digest').value,
-   quietHours: document.getElementById('profil-quiet-hours').value
-};
+  const pinInputEl = document.getElementById('profil-pin-baru');
+  const pinBaru = pinInputEl ? pinInputEl.value.trim() : '';
 
-   google.script.run
-     .withSuccessHandler(function(res) {
-        if (res.sukses) {
-           tampilkanToast("success", "Mantap! Data profil berhasil diperbarui.");
-        } else {
-           tampilkanToast("error", "Gagal menyimpan: " + res.pesan);
+  if (pinBaru && !/^\d{6}$/.test(pinBaru)) {
+    tampilkanToast('error', 'PIN baru harus terdiri dari tepat 6 digit angka.');
+    return;
+  }
+
+  tampilkanToast('info', 'Menyimpan data profil...');
+
+  const payload = {
+    uid: currentUserId,
+    nama: document.getElementById('profil-nama').value,
+    noWa: document.getElementById('profil-wa').value,
+    emailPribadi: document.getElementById('profil-email').value,
+    alamat: document.getElementById('profil-alamat').value,
+    prodi: document.getElementById('profil-prodi').value,
+    fakultas: document.getElementById('profil-fakultas').value,
+    universitas: document.getElementById('profil-universitas').value,
+    digestAktif: document.getElementById('profil-digest-aktif').value,
+    jamDigest: document.getElementById('profil-jam-digest').value,
+    quietHours: document.getElementById('profil-quiet-hours').value,
+    pinBaru: pinBaru
+  };
+
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (res && res.sukses) {
+        if (pinBaru && userAktif) {
+          userAktif.pin = pinBaru;
         }
-     })
-     .withFailureHandler(function(err) {
-        tampilkanToast("error", "Koneksi terputus: " + err.message);
-     })
-     .simpanProfilData(payload);
+        if (pinInputEl) pinInputEl.value = '';
+        tampilkanToast('success', res.pesan || 'Data profil berhasil diperbarui.');
+      } else {
+        tampilkanToast('error', 'Gagal menyimpan: ' + (res?.pesan || 'Terjadi kesalahan.'));
+      }
+    })
+    .withFailureHandler(function(err) {
+      tampilkanToast('error', 'Koneksi terputus: ' + err.message);
+    })
+    .simpanProfilData(payload);
 }
   // ==========================================
 // MODUL ASISTEN BELAJAR & PEMECAH TUGAS AI

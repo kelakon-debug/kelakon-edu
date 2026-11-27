@@ -623,7 +623,22 @@
                </select>
              </div>
            </div>
-         </div>     
+         </div> 
+            <!-- PENGATURAN KEAMANAN: UBAH PIN KUNCI LAYAR -->
+<div class="pt-6 mt-4 border-t border-slate-100 dark:border-slate-700">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+    <div>
+      <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Keamanan Kunci Layar (PIN)</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+        Kosongkan jika tidak ingin mengubah PIN. Isi 6 angka baru apabila Anda baru saja meminta reset PIN ke Admin.
+      </p>
+    </div>
+    <div>
+      <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">PIN Kunci Layar Baru (Opsional, 6 Angka)</label>
+      <input type="password" id="profil-pin-baru" maxlength="6" pattern="\d{6}" inputmode="numeric" class="w-full px-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg text-sm tracking-[0.4em] focus:outline-none focus:border-blue-500 text-slate-800 dark:text-slate-100 transition" placeholder="••••••">
+    </div>
+  </div>
+</div>    
             <div class="pt-6 mt-4 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between">
               <p id="profil-status" class="text-xs font-medium text-emerald-600 dark:text-emerald-400"></p>
               <button type="submit" id="btn-submit-profil" class="px-8 py-3 bg-slate-800 hover:bg-slate-900 dark:bg-blue-600 dark:hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-sm transition w-full md:w-auto">Simpan Data Profil</button>
