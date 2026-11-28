@@ -1050,11 +1050,14 @@ function formatJamSheets_(val, defaultJam = '07:00') {
 
 function ambilDaftarModelAktif_(geminiKey) {
   const cache = CacheService.getScriptCache();
-  const cached = cache.get('KLK_ACTIVE_GEMINI_MODELS');
+  const cacheKey = 'KLK_MODELS_V2_' + geminiKey.slice(-6);
+  const cached = cache.get(cacheKey);
   if (cached) {
     try {
       const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (parsed && Array.isArray(parsed.kandidat) && parsed.kandidat.length > 0) {
+        return parsed;
+      }
     } catch (e) {}
   }
 
@@ -1075,82 +1078,108 @@ function ambilDaftarModelAktif_(geminiKey) {
   const data = JSON.parse(body);
   const models = Array.isArray(data.models) ? data.models : [];
 
-  const kandidat = models
+  const validIds = models
     .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
     .map(m => String(m.name || '').replace(/^models\//, ''))
-    .filter(id => id && !/embedding|imagen|veo|tts|aqa|robotics|image|audio|live|customtools|pro/i.test(id));
+    .filter(id => id && !/embedding|imagen|veo|tts|aqa|robotics|image|audio|live|customtools|computer-use|deep-research/i.test(id));
 
-  const skorModel = (id) => {
-    if (id === 'gemini-2.5-flash-lite') return 1;
-    if (id === 'gemini-2.5-flash') return 2;
-    if (id === 'gemini-2.0-flash-lite') return 3;
-    if (id === 'gemini-2.0-flash') return 4;
-    if (/^gemini-.*flash/i.test(id) && !/preview|exp/i.test(id)) return 5;
-    return 6;
+  const pilihan = [];
+  const tambahJikaAda = (regexList) => {
+    for (let r = 0; r < regexList.length; r++) {
+      const ketemu = validIds.find(id => regexList[r].test(id) && !pilihan.includes(id));
+      if (ketemu) {
+        pilihan.push(ketemu);
+        return;
+      }
+    }
   };
 
-  kandidat.sort((a, b) => skorModel(a) - skorModel(b));
-  const topModels = kandidat.slice(0, 3);
-  if (topModels.length > 0) {
-    cache.put('KLK_ACTIVE_GEMINI_MODELS', JSON.stringify(topModels), 21600);
+  // Ambil 1 model dari tiap klaster server berbeda agar tidak mengulang server yang sama
+  tambahJikaAda([/^gemini-2\.5-flash-lite$/i, /^gemini-2\.0-flash-lite/i, /flash-lite/i]);
+  tambahJikaAda([/^gemini-3-flash/i, /^gemini-2\.0-flash$/i, /^gemini-2\.5-flash$/i, /^gemini-.*flash/i]);
+  tambahJikaAda([/^gemini-2\.5-pro$/i, /^gemini-.*pro/i]);
+  tambahJikaAda([/^gemma-3-27b-it$/i, /^gemma-3-12b-it$/i, /^gemma-3-/i, /^gemma-/i]);
+
+  const hasil = {
+    kandidat: pilihan.slice(0, 4),
+    semuaTersedia: validIds.slice(0, 8)
+  };
+
+  if (hasil.kandidat.length > 0) {
+    cache.put(cacheKey, JSON.stringify(hasil), 21600);
   }
-  return topModels;
+  return hasil;
 }
 
 function panggilGeminiDenganFallback_(promptTeks) {
-  const geminiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-  if (!geminiKey) {
+  const props = PropertiesService.getScriptProperties();
+  const daftarKey = [
+    props.getProperty('GEMINI_API_KEY'),
+    props.getProperty('GEMINI_API_KEY_2')
+  ].filter(k => k && String(k).trim().length > 10);
+
+  if (daftarKey.length === 0) {
     throw new Error('GEMINI_API_KEY belum diatur di Properti Skrip.');
   }
 
-  const daftarModel = ambilDaftarModelAktif_(geminiKey);
-  if (daftarModel.length === 0) {
-    throw new Error('Tidak ada model Flash yang aktif untuk GEMINI_API_KEY ini.');
-  }
-
+  const mulaiTotal = Date.now();
   let errorTerakhir = 'Semua model AI sedang sibuk.';
+  let infoModelTersedia = '';
 
-  for (let i = 0; i < daftarModel.length; i++) {
-    const model = daftarModel[i];
-    const t0 = Date.now();
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(geminiKey);
-
-    const reqPayload = {
-      contents: [{ parts: [{ text: promptTeks }] }]
-    };
-    if (/^gemini-2\.5/i.test(model)) {
-      reqPayload.generationConfig = { thinkingConfig: { thinkingBudget: 0 } };
+  for (let kIdx = 0; kIdx < daftarKey.length; kIdx++) {
+    const geminiKey = String(daftarKey[kIdx]).trim();
+    const infoModel = ambilDaftarModelAktif_(geminiKey);
+    const daftarModel = infoModel.kandidat;
+    if (!infoModelTersedia && infoModel.semuaTersedia.length > 0) {
+      infoModelTersedia = infoModel.semuaTersedia.join(', ');
     }
 
-    const res = UrlFetchApp.fetch(url, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify(reqPayload),
-      muteHttpExceptions: true
-    });
+    for (let i = 0; i < daftarModel.length; i++) {
+      if (Date.now() - mulaiTotal > 19000) {
+        break;
+      }
 
-    const kode = res.getResponseCode();
-    const bodyText = res.getContentText();
+      const model = daftarModel[i];
+      const t0 = Date.now();
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(geminiKey);
 
-    if (kode === 200) {
-      const json = JSON.parse(bodyText);
-      const teksJawaban = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return {
-        model: model,
-        latensi: Date.now() - t0,
-        jawaban: teksJawaban.trim()
+      const reqPayload = {
+        contents: [{ parts: [{ text: promptTeks }] }]
       };
-    }
+      if (/^gemini-2\.5/i.test(model)) {
+        reqPayload.generationConfig = { thinkingConfig: { thinkingBudget: 0 } };
+      }
 
-    try {
-      const errJson = JSON.parse(bodyText);
-      errorTerakhir = `HTTP ${kode} (${model}): ${errJson?.error?.message || bodyText}`;
-    } catch (e) {
-      errorTerakhir = `HTTP ${kode} (${model})`;
+      const res = UrlFetchApp.fetch(url, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(reqPayload),
+        muteHttpExceptions: true
+      });
+
+      const kode = res.getResponseCode();
+      const bodyText = res.getContentText();
+
+      if (kode === 200) {
+        const json = JSON.parse(bodyText);
+        const teksJawaban = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        return {
+          model: model,
+          latensi: Date.now() - t0,
+          jawaban: teksJawaban.trim()
+        };
+      }
+
+      try {
+        const errJson = JSON.parse(bodyText);
+        errorTerakhir = `HTTP ${kode} (${model}): ${errJson?.error?.message || bodyText}`;
+      } catch (e) {
+        errorTerakhir = `HTTP ${kode} (${model})`;
+      }
     }
   }
 
-  throw new Error(errorTerakhir);
+  throw new Error(errorTerakhir + (infoModelTersedia ? ` | Model aktif di API Key: [${infoModelTersedia}]` : ''));
 }
 
 // =========================================================================
