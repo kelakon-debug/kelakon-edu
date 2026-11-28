@@ -265,32 +265,33 @@ async function callGatewayAPI(action, payload = {}) {
   }
 
   const controller = new AbortController();
-const timeoutId = setTimeout(() => controller.abort(), 25000);
+  const timeoutId = setTimeout(() => controller.abort(), 25000);
 
-try {
-  const response = await fetch(APP_CONFIG.GATEWAY_API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    signal: controller.signal,
-    body: JSON.stringify({
-      action: action,
-      accessToken: googleAccessToken,
-      ...payload
-    })
-  });
+  try {
+    const response = await fetch(APP_CONFIG.GATEWAY_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        action: action,
+        accessToken: googleAccessToken,
+        ...payload
+      })
+    });
 
-  const result = await response.json();
-  if (result.status === 'error') {
-    throw new Error(result.message || result.pesan || 'Terjadi kesalahan pada server.');
+    const result = await response.json();
+    if (result.status === 'error') {
+      throw new Error(result.message || result.pesan || 'Terjadi kesalahan pada server.');
+    }
+    return result;
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error('Waktu tunggu server habis (25 detik). Silakan klik ulang.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return result;
-} catch (err) {
-  if (err.name === 'AbortError') {
-    throw new Error('Waktu tunggu server habis (25 detik). Silakan klik ulang.');
-  }
-  throw err;
-} finally {
-  clearTimeout(timeoutId);
 }
 
 function buatGasRunner(onSuccess, onFailure) {
