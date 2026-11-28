@@ -938,31 +938,90 @@ function jalankanSmartDigestHarian() {
   const fonnteToken = PropertiesService.getScriptProperties().getProperty('FONNTE_TOKEN');
   if (!fonnteToken) return;
 
+  const bulanIndo = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const hariIndo = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
   const sekarang = new Date();
   const jamSekarang = Utilities.formatDate(sekarang, 'GMT+7', 'HH') + ':00';
   const jamAngka = Number(Utilities.formatDate(sekarang, 'GMT+7', 'H'));
-  const hariIni = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][sekarang.getDay()];
+  const hariIni = hariIndo[sekarang.getDay()];
+
+  // Tanggal hari ini pukul 00:00 WIB untuk hitung selisih H-x secara akurat
+  const ymdHariIni = Utilities.formatDate(sekarang, 'GMT+7', 'yyyy-MM-dd').split('-');
+  const todayMidnight = new Date(Number(ymdHariIni[0]), Number(ymdHariIni[1]) - 1, Number(ymdHariIni[2]), 0, 0, 0);
+  const labelTanggalHariIni = `${hariIni}, ${ymdHariIni[2]} ${bulanIndo[Number(ymdHariIni[1]) - 1]} ${ymdHariIni[0]}`;
+
+  let judulBriefing = 'Briefing Pagi';
+  if (jamAngka >= 11 && jamAngka < 15) judulBriefing = 'Ringkasan Siang';
+  else if (jamAngka >= 15 && jamAngka < 18) judulBriefing = 'Briefing Sore';
+  else if (jamAngka >= 18 || jamAngka < 4) judulBriefing = 'Rekap Malam';
+
+  const parseTanggalWib_ = (val) => {
+    if (!val) return null;
+    let ymd = '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      ymd = Utilities.formatDate(val, 'GMT+7', 'yyyy-MM-dd');
+    } else {
+      const str = String(val).trim();
+      if (!str) return null;
+      if (str.includes('T') || str.includes('GMT')) {
+        const d = new Date(str);
+        if (isNaN(d.getTime())) return null;
+        ymd = Utilities.formatDate(d, 'GMT+7', 'yyyy-MM-dd');
+      } else {
+        const m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (m) {
+          ymd = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+        } else {
+          const d = new Date(str);
+          if (isNaN(d.getTime())) return null;
+          ymd = Utilities.formatDate(d, 'GMT+7', 'yyyy-MM-dd');
+        }
+      }
+    }
+    const p = ymd.split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0);
+  };
+
+  const formatTanggalPendek_ = (dateObj) => {
+    if (!dateObj) return '-';
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    const b = bulanIndo[dateObj.getMonth()];
+    const y = dateObj.getFullYear();
+    return `${d} ${b} ${y}`;
+  };
+
+  const daftarTips = [
+    'Pecah tugas yang terasa berat menjadi blok fokus 25 menit dengan jeda istirahat mata 5 menit di Dashboard Kelakon.edu.',
+    'Selalu buka Kelakon.edu menggunakan satu akun Google yang sama agar folder materi kuliah di Drive tetap terpusat.',
+    'Manfaatkan fitur Asisten Belajar AI untuk merangkum materi panjang atau membuat soal latihan sebelum ujian.',
+    'Jaga ritme tidur dan hindari begadang menjelang tenggat tugas agar konsentrasi tetap optimal.'
+  ];
+  const tipsHariIni = daftarTips[sekarang.getDate() % daftarTips.length];
 
   const db = panggilAPI('BACA_BANYAK_SHEET', '', {
-    sheetNames: ['PROFIL_PENGGUNA', 'MATA_KULIAH', 'TUGAS_MATERI']
+    sheetNames: ['PROFIL_PENGGUNA', 'MATA_KULIAH', 'TUGAS_MATERI', 'EVENT_SEMINAR', 'KALENDER_AKADEMIK']
   }).data;
 
   const profilList = (db['PROFIL_PENGGUNA'] || []).slice(1);
   const matkulList = (db['MATA_KULIAH'] || []).slice(1);
   const tugasList = (db['TUGAS_MATERI'] || []).slice(1);
+  const eventList = (db['EVENT_SEMINAR'] || []).slice(1);
+  const kalenderList = (db['KALENDER_AKADEMIK'] || []).slice(1);
 
   profilList.forEach(p => {
-    const uid = p[0];
-    const nama = p[1] || 'Mahasiswa';
+    const uid = String(p[0] || '').trim();
+    const namaLengkap = String(p[1] || 'Mahasiswa').trim();
+    const namaPanggilan = namaLengkap.split(' ')[0];
     const noWa = p[2] ? String(p[2]).replace(/^'/, '').trim() : '';
-    const digestAktif = p[8] || 'AKTIF';
-    const jamDigest = String(p[9] || '07:00').substring(0, 5);
-    const quietHours = p[10] || '21:00 - 06:00';
+    const digestAktif = String(p[8] || 'AKTIF').trim().toUpperCase();
+    const jamDigest = formatJamSheets_(p[9], '07:00');
+    const quietHours = String(p[10] || '21:00 - 06:00').trim();
 
     if (!uid || !noWa || digestAktif !== 'AKTIF') return;
     if (jamDigest !== jamSekarang) return;
 
-    // Cek Quiet Hours (misal 21:00 - 06:00)
+    // Cek Quiet Hours
     const [mulaiQuiet, selesaiQuiet] = quietHours.split('-').map(s => Number(s.trim().split(':')[0]));
     if (!isNaN(mulaiQuiet) && !isNaN(selesaiQuiet)) {
       const sedangQuiet = mulaiQuiet > selesaiQuiet
@@ -971,32 +1030,116 @@ function jalankanSmartDigestHarian() {
       if (sedangQuiet) return;
     }
 
+    // Peta ID_MATKUL -> NAMA_MATKUL
+    const mapMatkul = {};
+    matkulList.forEach(m => {
+      if (m[0] === uid && m[1]) mapMatkul[m[1]] = m[2];
+    });
+
+    // 1. Jadwal Kuliah Hari Ini (diurutkan berdasarkan jam mulai)
+    const ambilMenit = (teks) => {
+      const m = String(teks || '').match(/(\d{1,2})[:.](\d{2})/);
+      return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : 9999;
+    };
     const jadwalHariIni = matkulList
       .filter(m => m[0] === uid && m[4] && String(m[4]).toLowerCase().includes(hariIni.toLowerCase()))
-      .map(m => `• ${m[2]} (${m[4]})`);
+      .sort((a, b) => ambilMenit(a[4]) - ambilMenit(b[4]))
+      .map(m => {
+        const ruang = String(m[8] || '').replace(/,\s*size:\s*\d+/gi, '').replace(/\s*\[[^\]]+\]\s*/g, '').trim();
+        return `• *${m[2]}*\n   ⏰ ${m[4]}${ruang ? ' • 📍 ' + ruang : ''}`;
+      });
 
-    const tugasAktif = tugasList
+    // 2. Radar Tugas Aktif (diurutkan dari yang terlewat / paling dekat)
+    const tugasTerurut = tugasList
       .filter(t => t[0] === uid && t[4] === 'Tugas' && t[6] !== 'Selesai')
+      .map(t => {
+        const dlObj = parseTanggalWib_(t[5]);
+        const diffHari = dlObj ? Math.round((dlObj.getTime() - todayMidnight.getTime()) / 86400000) : 999;
+        return {
+          matkul: mapMatkul[t[2]] || 'Umum',
+          judul: t[3],
+          dlObj: dlObj,
+          diffHari: diffHari
+        };
+      })
+      .sort((a, b) => a.diffHari - b.diffHari)
       .slice(0, 5)
-      .map(t => `• ${t[3]} (DL: ${t[5] || '-'})`);
+      .map(t => {
+        const tglStr = formatTanggalPendek_(t.dlObj);
+        let badge = `📌 *[H-${t.diffHari} • ${tglStr}]*`;
+        if (!t.dlObj) badge = `📌 *[TANPA TENGGAT]*`;
+        else if (t.diffHari < 0) badge = `❌ *[TERLEWAT • ${tglStr}]*`;
+        else if (t.diffHari === 0) badge = `🚨 *[HARI INI • ${tglStr}]*`;
+        else if (t.diffHari <= 3) badge = `⚠️ *[H-${t.diffHari} • ${tglStr}]*`;
 
-    const pesan = [
-      `*Kelakon.edu — Smart Daily Digest*`,
-      `Halo ${nama}, berikut ringkasan fokus hari ini (${hariIni}) agar Anda tidak perlu bolak-balik mengecek grup chat:`,
+        return `${badge} — ${t.matkul}\n   📝 ${t.judul}`;
+      });
+
+    // 3. Event & Penunjang Kuliah (sedang berlangsung atau H-0 s.d. H-7)
+    const agendaEvent = eventList
+      .filter(ev => (ev[0] === uid || ev[0] === 'GLOBAL') && ev[2] && ev[6] !== 'Selesai')
+      .map(ev => {
+        const tglObj = parseTanggalWib_(ev[4]);
+        const diff = tglObj ? Math.round((tglObj.getTime() - todayMidnight.getTime()) / 86400000) : 999;
+        return { nama: ev[2], kategori: ev[3] || 'Event', tempat: ev[5] || '', status: ev[6], tglObj: tglObj, diff: diff };
+      })
+      .filter(ev => ev.status === 'Berlangsung' || (ev.diff >= 0 && ev.diff <= 7))
+      .slice(0, 3)
+      .map(ev => {
+        const label = ev.status === 'Berlangsung'
+          ? '🟢 *[BERLANGSUNG]*'
+          : (ev.diff === 0 ? `🔥 *[HARI INI • ${formatTanggalPendek_(ev.tglObj)}]*` : `⏳ *[H-${ev.diff} • ${formatTanggalPendek_(ev.tglObj)}]*`);
+        return `${label} ${ev.nama}${ev.tempat ? `\n   📍 ${ev.tempat}` : ''}`;
+      });
+
+    // 4. Info Kalender Akademik (sedang berlangsung atau mulai <= 14 hari ke depan)
+    const agendaKalender = kalenderList
+      .filter(k => k[0] === uid && k[2])
+      .map(k => {
+        const mulai = parseTanggalWib_(k[5]);
+        const selesai = parseTanggalWib_(k[6]) || mulai;
+        const diffMulai = mulai ? Math.round((mulai.getTime() - todayMidnight.getTime()) / 86400000) : 999;
+        const berlangsung = mulai && selesai && todayMidnight >= mulai && todayMidnight <= selesai;
+        return { kegiatan: k[2], teksTanggal: k[3] || formatTanggalPendek_(mulai), berlangsung: berlangsung, diffMulai: diffMulai };
+      })
+      .filter(k => k.berlangsung || (k.diffMulai >= 0 && k.diffMulai <= 14))
+      .slice(0, 3)
+      .map(k => {
+        const tag = k.berlangsung ? '🏛️ *[SEDANG BERLANGSUNG]*' : `🗓️ *[H-${k.diffMulai}]*`;
+        return `${tag} ${k.kegiatan}\n   📅 ${k.teksTanggal}`;
+      });
+
+    const bagianPesan = [
+      `Halo *${namaPanggilan}*! 👋`,
+      `Ini *${judulBriefing} Kelakon.edu* untukmu agar tidak perlu bolak-balik mengecek grup chat.`,
+      `📅 *${labelTanggalHariIni}*`,
       ``,
-      `*Jadwal Kuliah Hari Ini:*`,
-      jadwalHariIni.length > 0 ? jadwalHariIni.join('\n') : '• Tidak ada jadwal kuliah hari ini.',
+      `📋 *JADWAL KULIAH HARI INI:*`,
+      jadwalHariIni.length > 0 ? jadwalHariIni.join('\n') : `_Tidak ada jadwal kuliah hari ini. Waktunya mandiri atau istirahat! ☕_`,
       ``,
-      `*Prioritas Tugas Aktif:*`,
-      tugasAktif.length > 0 ? tugasAktif.join('\n') : '• Semua tugas terkendali.',
+      `🎯 *RADAR TUGAS AKTIF:*`,
+      tugasTerurut.length > 0 ? tugasTerurut.join('\n') : `_Aman! Semua tugas terkendali. 🎉_`,
       ``,
-      `_Mode Quiet Hours aktif (${quietHours} WIB). Istirahat cukup & tetap jaga ritme belajar._`
-    ].join('\n');
+      `🎟️ *EVENT & PENUNJANG KULIAH:*`,
+      agendaEvent.length > 0 ? agendaEvent.join('\n') : `_Belum ada agenda seminar/event terdekat._`
+    ];
+
+    if (agendaKalender.length > 0) {
+      bagianPesan.push(``, `🏛️ *KALENDER AKADEMIK:*`, agendaKalender.join('\n'));
+    }
+
+    bagianPesan.push(
+      ``,
+      `💡 *Tips Fokus:* ${tipsHariIni}`,
+      ``,
+      `Semangat dan selamat beraktivitas! 🚀`,
+      `_Mode Quiet Hours aktif (${quietHours} WIB)._`
+    );
 
     UrlFetchApp.fetch('https://api.fonnte.com/send', {
       method: 'post',
       headers: { Authorization: fonnteToken },
-      payload: { target: noWa, message: pesan },
+      payload: { target: noWa, message: bagianPesan.join('\n') },
       muteHttpExceptions: true
     });
   });
