@@ -549,7 +549,13 @@ function getDashboardExtras(semesterAktif, idUser) {
       }
     }
   }
-
+  todaySchedule.sort((a, b) => {
+  const ambilMenit = (teks) => {
+    const m = String(teks || '').match(/(\d{1,2})[:.](\d{2})/);
+    return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : 9999;
+  };
+  return ambilMenit(a.waktu) - ambilMenit(b.waktu);
+});
   return {
     urgentTasks: urgentTasks,
     todaySchedule: todaySchedule,
@@ -788,12 +794,38 @@ function sinkronKeGoogleCalendar(idUser, accessToken) {
   const db = panggilAPI("BACA_BANYAK_SHEET", "", { sheetNames: ["EVENT_SEMINAR", "TUGAS_MATERI", "KALENDER_AKADEMIK"] }).data;
   const calUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
+  const parseTanggalCal_ = (val) => {
+    if (!val) return null;
+    let ymd = '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      ymd = Utilities.formatDate(val, 'GMT+7', 'yyyy-MM-dd');
+    } else {
+      const str = String(val).trim();
+      if (!str) return null;
+      const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) {
+        ymd = `${m[1]}-${m[2]}-${m[3]}`;
+      } else {
+        const d = new Date(str);
+        if (isNaN(d.getTime())) return null;
+        ymd = Utilities.formatDate(d, 'GMT+7', 'yyyy-MM-dd');
+      }
+    }
+    const parts = ymd.split('-');
+    // Gunakan pukul 12:00 siang waktu lokal agar tidak pernah bergeser hari akibat selisih UTC
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
+  };
+
   const kirimEventCal = (summary, startDateStr, endDateStr) => {
-    const startObj = new Date(startDateStr);
-    if (isNaN(startObj)) return;
+    const startObj = parseTanggalCal_(startDateStr);
+    if (!startObj) return;
     const startIso = Utilities.formatDate(startObj, 'GMT+7', 'yyyy-MM-dd');
-    let endObj = endDateStr ? new Date(endDateStr) : new Date(startObj);
-    if (isNaN(endObj) || endObj < startObj) endObj = new Date(startObj);
+
+    let endObj = parseTanggalCal_(endDateStr);
+    if (!endObj || endObj.getTime() < startObj.getTime()) {
+      endObj = new Date(startObj.getTime());
+    }
+    // Google Calendar API memakai exclusive end date (+1 hari agar tanggal tengah s.d. akhir terblokir penuh)
     endObj.setDate(endObj.getDate() + 1);
     const endIso = Utilities.formatDate(endObj, 'GMT+7', 'yyyy-MM-dd');
 
@@ -801,26 +833,39 @@ function sinkronKeGoogleCalendar(idUser, accessToken) {
       method: 'post',
       contentType: 'application/json',
       headers: { Authorization: 'Bearer ' + accessToken },
-      payload: JSON.stringify({ summary: summary, start: { date: startIso }, end: { date: endIso } }),
+      payload: JSON.stringify({
+        summary: summary,
+        start: { date: startIso },
+        end: { date: endIso }
+      }),
       muteHttpExceptions: true
     });
   };
 
-  if (db["EVENT_SEMINAR"].length > 1) {
+  if (db["EVENT_SEMINAR"] && db["EVENT_SEMINAR"].length > 1) {
     db["EVENT_SEMINAR"].slice(1).forEach(row => {
-      if (row[0] === idUser && row[2] && row[4]) kirimEventCal("🎟️ " + row[2], row[4], row[9]);
+      if ((row[0] === idUser || row[0] === "GLOBAL") && row[2] && row[4]) {
+        kirimEventCal("🎟️ " + row[2], row[4], row[9]);
+      }
     });
   }
-  if (db["TUGAS_MATERI"].length > 1) {
+
+  if (db["TUGAS_MATERI"] && db["TUGAS_MATERI"].length > 1) {
     db["TUGAS_MATERI"].slice(1).forEach(row => {
-      if (row[0] === idUser && row[4] === "Tugas" && row[6] !== "Selesai" && row[5]) kirimEventCal("🚨 DL: " + row[3], row[5], row[5]);
+      if (row[0] === idUser && row[4] === "Tugas" && row[6] !== "Selesai" && row[5]) {
+        kirimEventCal("🚨 DL: " + row[3], row[5], row[5]);
+      }
     });
   }
-  if (db["KALENDER_AKADEMIK"].length > 1) {
+
+  if (db["KALENDER_AKADEMIK"] && db["KALENDER_AKADEMIK"].length > 1) {
     db["KALENDER_AKADEMIK"].slice(1).forEach(row => {
-      if (row[0] === idUser && row[2] && row[5]) kirimEventCal("🏛️ " + row[2], row[5], row[6]);
+      if (row[0] === idUser && row[3] && row[6]) {
+        kirimEventCal("🏛️ " + row[3], row[6], row[7]);
+      }
     });
   }
+
   return "Sinkronisasi ke Google Calendar pribadi berhasil!";
 }
 
@@ -979,8 +1024,15 @@ function panggilGeminiDenganFallback_(promptTeks) {
     throw new Error('GEMINI_API_KEY belum diatur di Properti Skrip.');
   }
 
-  const daftarModel = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest'];
-  let errorTerakhir = 'Gagal menghubungi Gemini API.';
+  const daftarModel = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-flash-latest'
+  ];
+  const kodeBisaFallback = [404, 429, 500, 502, 503, 504];
+  let errorTerakhir = 'Gagal menghubungi layanan AI.';
+  let semuaSibuk = true;
 
   for (let i = 0; i < daftarModel.length; i++) {
     const model = daftarModel[i];
@@ -1008,6 +1060,10 @@ function panggilGeminiDenganFallback_(promptTeks) {
       };
     }
 
+    if (kode !== 503 && kode !== 429) {
+      semuaSibuk = false;
+    }
+
     try {
       const errJson = JSON.parse(bodyText);
       errorTerakhir = `HTTP ${kode} (${model}): ${errJson?.error?.message || bodyText}`;
@@ -1015,10 +1071,15 @@ function panggilGeminiDenganFallback_(promptTeks) {
       errorTerakhir = `HTTP ${kode} (${model})`;
     }
 
-    // Jika bukan 404 (misal API key salah / kuota habis), hentikan perulangan
-    if (kode !== 404) break;
+    if (!kodeBisaFallback.includes(kode)) {
+      break;
+    }
+    Utilities.sleep(350);
   }
 
+  if (semuaSibuk) {
+    throw new Error('Server Gemini AI sedang mengalami lonjakan permintaan sementara (503). Silakan tunggu beberapa detik lalu coba kembali.');
+  }
   throw new Error(errorTerakhir);
 }
 

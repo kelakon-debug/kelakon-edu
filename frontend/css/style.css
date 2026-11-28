@@ -157,3 +157,18 @@ html:not(.dark) body:not(.dark-mode) main div[class*="bg-slate-900"] [class*="te
 #view-auth.hidden {
   display: none !important;
 }
+/* =========================================================================
+   RUANG AMAN SCROLL BAWAH & POSISI NOTIFIKASI TOAST (DESKTOP & MOBILE)
+   ========================================================================= */
+#app-main > div[id^="view-"] {
+  padding-bottom: 6.5rem !important;
+}
+
+#toast-container {
+  bottom: 4.5rem !important;
+  right: 1rem !important;
+  left: 1rem !important;
+  max-width: 28rem;
+  margin-left: auto;
+  z-index: 95 !important;
+}

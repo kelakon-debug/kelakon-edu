@@ -1,3 +1,13 @@
+// Alihkan seluruh dialog alert() bawaan browser menjadi notifikasi Toast aplikasi
+window.alert = function(pesan) {
+  const teks = String(pesan || '').trim();
+  if (!teks) return;
+  const isError = /gagal|error|salah|wajib|tidak|melebihi|kosong|terputus/i.test(teks);
+  const tipe = isError ? 'error' : 'success';
+  if (typeof tampilkanToast === 'function') {
+    tampilkanToast(tipe, teks);
+  }
+};
 let tokenClient;
 let googleAccessToken = localStorage.getItem('klk_access_token') || null;
 let isDemoMode = localStorage.getItem('klk_demo_mode') === 'true';
@@ -1070,45 +1080,50 @@ async function prosesRegisterSso(e) {
     const container = document.getElementById('jadwal-full-container');
     let html = '';
     
-    dataMatkulGlobal.forEach(row => {
-      let idMatkul = row[1]; 
-      let namaMatkul = row[2]; 
-      let jadwal = row[4] ? row[4].toString() : ""; 
-      let ruangan = row[8] || "Belum diatur"; 
+    const ambilMenitMulai = (teksJadwal) => {
+  const m = String(teksJadwal || '').match(/(\d{1,2})[:.](\d{2})/);
+  return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : 9999;
+};
 
-      if (idMatkul && jadwal.toLowerCase().includes(hariDipilih.toLowerCase())) {
-        html += `
-          <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between group">
-            
-            <div>
-              <div class="flex justify-between items-start mb-2">
-                <span class="px-2 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-[10px] font-bold rounded uppercase tracking-wider">${idMatkul}</span>
-                <div class="flex space-x-1">
-                  <button onclick="bukaModalJadwal('${idMatkul}', '${namaMatkul}', '${jadwal}', '${ruangan}')" class="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-50 dark:bg-slate-700/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 p-1.5 rounded transition" title="Edit Jadwal">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
-                  </button>
-                  <button onclick="prosesHapusJadwal('${idMatkul}', '${namaMatkul}', this)" class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 bg-slate-50 dark:bg-slate-700/50 hover:bg-red-100 dark:hover:bg-red-900/50 p-1.5 rounded transition" title="Hapus Jadwal">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                  </button>
-                </div>
-              </div>
-              <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight mb-4">${namaMatkul}</h3>
-            </div>
-            
-            <div class="space-y-2 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
-              <div class="flex items-center text-sm text-slate-600 dark:text-slate-400 font-medium">
-                <svg class="w-4 h-4 mr-2 text-blue-500 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                ${jadwal}
-              </div>
-              <div class="flex items-center text-sm text-slate-600 dark:text-slate-400 font-medium">
-                <svg class="w-4 h-4 mr-2 text-orange-500 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.243-4.243a8 8 0 1111.314 0z"></path></svg>
-                ${ruangan}
-              </div>
-            </div>
+const jadwalHariTerurut = dataMatkulGlobal
+  .filter(row => row[1] && row[4] && row[4].toString().toLowerCase().includes(hariDipilih.toLowerCase()))
+  .sort((a, b) => ambilMenitMulai(a[4]) - ambilMenitMulai(b[4]));
+
+jadwalHariTerurut.forEach(row => {
+  let idMatkul = row[1];
+  let namaMatkul = row[2];
+  let jadwal = row[4].toString();
+  let ruangan = rapikanTeksRuangan_(row[8]);
+
+  html += `
+    <div class="bg-white dark:bg-slate-800 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between group">
+      <div>
+        <div class="flex justify-between items-start mb-2">
+          <span class="px-2 py-1 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-[10px] font-bold rounded uppercase tracking-wider">${idMatkul}</span>
+          <div class="flex space-x-1">
+            <button onclick="bukaModalJadwal('${idMatkul}', '${namaMatkul}', '${jadwal}', '${ruangan}')" class="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-50 dark:bg-slate-700/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 p-1.5 rounded transition" title="Edit Jadwal">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+            </button>
+            <button onclick="prosesHapusJadwal('${idMatkul}', '${namaMatkul}', this)" class="text-slate-400 hover:text-red-600 dark:hover:text-red-400 bg-slate-50 dark:bg-slate-700/50 hover:bg-red-100 dark:hover:bg-red-900/50 p-1.5 rounded transition" title="Hapus Jadwal">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+            </button>
           </div>
-        `;
-      }
-    }); 
+        </div>
+        <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100 leading-tight mb-4">${namaMatkul}</h3>
+      </div>
+      <div class="space-y-2 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
+        <div class="flex items-center text-sm text-slate-600 dark:text-slate-400 font-medium">
+          <svg class="w-4 h-4 mr-2 text-blue-500 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          ${jadwal}
+        </div>
+        <div class="flex items-center text-sm text-slate-600 dark:text-slate-400 font-medium">
+          <svg class="w-4 h-4 mr-2 text-orange-500 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.243-4.243a8 8 0 1111.314 0z"></path></svg>
+          ${ruangan}
+        </div>
+      </div>
+    </div>
+  `;
+});
 
     if (html === '') {
       html = `<div class="col-span-1 md:col-span-2 text-center text-sm font-medium text-slate-400 py-12 bg-slate-50 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl">Tidak ada kelas di hari ${hariDipilih}.</div>`;
@@ -1455,7 +1470,40 @@ async function prosesRegisterSso(e) {
     
     container.innerHTML = html;
   }
+  function bukaModalPamflet(url) {
+  if (!url || String(url).trim() === '') {
+    tampilkanToast('info', 'Dokumen atau pamflet belum tersedia untuk kegiatan ini.');
+    return;
+  }
 
+  let urlPreview = String(url).trim();
+  let urlTabBaru = urlPreview;
+
+  // Ubah tautan Google Drive menjadi format /preview agar bisa tampil di dalam iframe
+  const matchDrive = urlPreview.match(/(?:\/d\/|[?&]id=)([a-zA-Z0-9_-]{15,})/);
+  if (matchDrive && matchDrive[1]) {
+    const fileId = matchDrive[1];
+    urlPreview = `https://drive.google.com/file/d/${fileId}/preview`;
+    urlTabBaru = `https://drive.google.com/file/d/${fileId}/view`;
+  }
+
+  const modal = document.getElementById('modal-pamflet');
+  const iframe = document.getElementById('iframe-pamflet');
+  const loading = document.getElementById('loading-iframe');
+  const btnTab = document.getElementById('btn-buka-tab-baru');
+
+  if (loading) loading.style.display = 'flex';
+  if (btnTab) btnTab.href = urlTabBaru;
+  if (iframe) iframe.src = urlPreview;
+  if (modal) modal.classList.remove('hidden-view');
+}
+
+function tutupModalPamflet() {
+  const modal = document.getElementById('modal-pamflet');
+  const iframe = document.getElementById('iframe-pamflet');
+  if (modal) modal.classList.add('hidden-view');
+  if (iframe) iframe.src = '';
+}
   function bukaModalEditEvent(eventId) {
     const ev = dataEventsGlobal.find(e => e.id === eventId);
     if(!ev) return;
@@ -2048,10 +2096,16 @@ function rapikanTeksRuangan_(ruang) {
   async function muatBannerPengumuman() {
   try {
     const res = await callGatewayAPI('getPengumumanGlobal');
-    if (res && res.tampilkan) {
-      document.getElementById('teks-judul-banner').innerText = res.judul || '';
-      document.getElementById('teks-pesan-banner').innerText = res.pesan || '';
-      document.getElementById('banner-pengumuman').classList.remove('hidden');
+    const bc = (res && res.data && typeof res.data === 'object') ? res.data : res;
+    const bannerEl = document.getElementById('banner-pengumuman');
+    if (!bannerEl) return;
+
+    if (bc && bc.tampilkan) {
+      document.getElementById('teks-judul-banner').innerText = bc.judul || '';
+      document.getElementById('teks-pesan-banner').innerText = bc.pesan || '';
+      bannerEl.classList.remove('hidden');
+    } else {
+      bannerEl.classList.add('hidden');
     }
   } catch (err) {
     console.warn('Gagal memuat banner:', err.message);
@@ -2204,6 +2258,14 @@ function bunyikanNotifLembut_() {
   } catch (e) {}
 }
 
+function kirimNotifBrowserPomodoro_(judul, pesan) {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(judul, { body: pesan });
+    } catch (e) {}
+  }
+}
+
 function togglePomodoro() {
   const btnToggle = document.getElementById('btn-pomodoro-toggle');
   const statusEl = document.getElementById('pomodoro-status');
@@ -2216,8 +2278,14 @@ function togglePomodoro() {
     return;
   }
 
+  // Minta izin notifikasi browser saat sesi dimulai
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+
   pomoBerjalan = true;
   btnToggle.textContent = 'Jeda Timer';
+  statusEl.className = 'text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-medium';
   statusEl.textContent = pomoMode === 'fokus' ? 'Sedang fokus mengerjakan tugas...' : 'Waktunya menjauh sejenak dari layar...';
 
   pomoInterval = setInterval(() => {
@@ -2228,12 +2296,22 @@ function togglePomodoro() {
       clearInterval(pomoInterval);
       pomoBerjalan = false;
       bunyikanNotifLembut_();
+      setTimeout(() => bunyikanNotifLembut_(), 450);
+
       if (pomoMode === 'fokus') {
-        tampilkanToast('success', 'Sesi fokus 25 menit selesai! Ambil jeda 5 menit.');
+        const msg = 'Sesi fokus 25 menit selesai! Saatnya istirahat mata 5 menit.';
+        tampilkanToast('success', msg);
+        kirimNotifBrowserPomodoro_('Kelakon.edu — Sesi Fokus Selesai', msg);
         setModePomodoro('istirahat');
+        statusEl.className = 'text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-bold';
+        statusEl.textContent = 'Sesi fokus selesai! Klik Mulai Jeda untuk istirahat 5m.';
       } else {
-        tampilkanToast('info', 'Waktu jeda selesai. Siap lanjut sesi fokus berikutnya?');
+        const msg = 'Waktu jeda 5 menit selesai. Siap lanjut sesi fokus berikutnya?';
+        tampilkanToast('info', msg);
+        kirimNotifBrowserPomodoro_('Kelakon.edu — Waktu Jeda Selesai', msg);
         setModePomodoro('fokus');
+        statusEl.className = 'text-[11px] text-blue-600 dark:text-blue-400 mt-1 font-bold';
+        statusEl.textContent = 'Waktu jeda selesai! Siap memulai sesi fokus baru.';
       }
     }
   }, 1000);
