@@ -427,9 +427,34 @@ function simpanProfilData(payload) {
   };
 }
 
+function bacaSkemaBroadcast_() {
+  const sheetData = panggilAPI('BACA_SHEET', 'BROADCAST').data || [];
+  const headers = (sheetData[0] || []).map(h => String(h || '').trim().toUpperCase());
+  const idxJudul = headers.findIndex(h => h.includes('JUDUL') || h.includes('TITLE'));
+  const idxPesan = headers.findIndex(h => h.includes('PESAN') || h.includes('ISI') || h.includes('MESSAGE'));
+  const idxStatus = headers.findIndex(h => h.includes('STATUS'));
+
+  return {
+    sheetData: sheetData,
+    colJudul: idxJudul !== -1 ? idxJudul : 0,
+    colPesan: idxPesan !== -1 ? idxPesan : 1,
+    colStatus: idxStatus !== -1 ? idxStatus : 2
+  };
+}
+
 function getPengumumanGlobal() {
-  const res = panggilAPI("GET_BROADCAST", "");
-  return (res.judul || res.pesan) ? { tampilkan: true, judul: res.judul, pesan: res.pesan } : { tampilkan: false };
+  const { sheetData, colJudul, colPesan, colStatus } = bacaSkemaBroadcast_();
+  if (sheetData.length < 2) return { tampilkan: false, judul: '', pesan: '' };
+
+  const row = sheetData[1] || [];
+  const judul = String(row[colJudul] || '').trim();
+  const pesan = String(row[colPesan] || '').trim();
+  const statusRaw = row[colStatus] !== undefined ? String(row[colStatus]).trim().toUpperCase() : '';
+
+  const isAktif = statusRaw ? (statusRaw === 'AKTIF') : Boolean(judul || pesan);
+  return (isAktif && (judul || pesan))
+    ? { tampilkan: true, judul: judul, pesan: pesan }
+    : { tampilkan: false, judul: '', pesan: '' };
 }
 
 // =========================================================================
@@ -802,17 +827,22 @@ function sinkronKeGoogleCalendar(idUser, accessToken) {
     } else {
       const str = String(val).trim();
       if (!str) return null;
-      const m = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m) {
-        ymd = `${m[1]}-${m[2]}-${m[3]}`;
-      } else {
+      if (str.includes('T') || str.includes('GMT')) {
         const d = new Date(str);
         if (isNaN(d.getTime())) return null;
         ymd = Utilities.formatDate(d, 'GMT+7', 'yyyy-MM-dd');
+      } else {
+        const m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (m) {
+          ymd = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+        } else {
+          const d = new Date(str);
+          if (isNaN(d.getTime())) return null;
+          ymd = Utilities.formatDate(d, 'GMT+7', 'yyyy-MM-dd');
+        }
       }
     }
     const parts = ymd.split('-');
-    // Gunakan pukul 12:00 siang waktu lokal agar tidak pernah bergeser hari akibat selisih UTC
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
   };
 
@@ -825,7 +855,7 @@ function sinkronKeGoogleCalendar(idUser, accessToken) {
     if (!endObj || endObj.getTime() < startObj.getTime()) {
       endObj = new Date(startObj.getTime());
     }
-    // Google Calendar API memakai exclusive end date (+1 hari agar tanggal tengah s.d. akhir terblokir penuh)
+    // Exclusive end date Google Calendar (+1 hari agar tanggal awal, tengah, s.d. akhir terblokir penuh)
     endObj.setDate(endObj.getDate() + 1);
     const endIso = Utilities.formatDate(endObj, 'GMT+7', 'yyyy-MM-dd');
 
@@ -860,8 +890,8 @@ function sinkronKeGoogleCalendar(idUser, accessToken) {
 
   if (db["KALENDER_AKADEMIK"] && db["KALENDER_AKADEMIK"].length > 1) {
     db["KALENDER_AKADEMIK"].slice(1).forEach(row => {
-      if (row[0] === idUser && row[3] && row[6]) {
-        kirimEventCal("🏛️ " + row[3], row[6], row[7]);
+      if (row[0] === idUser && row[2] && row[5]) {
+        kirimEventCal("🏛️ " + row[2], row[5], row[6]);
       }
     });
   }
@@ -1027,58 +1057,62 @@ function panggilGeminiDenganFallback_(promptTeks) {
   const daftarModel = [
     'gemini-2.5-flash',
     'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
-    'gemini-flash-latest'
+    'gemini-flash-latest',
+    'gemini-2.5-pro',
+    'gemma-3-27b-it'
   ];
-  const kodeBisaFallback = [404, 429, 500, 502, 503, 504];
+  const kodeBisaFallback = [400, 404, 429, 500, 502, 503, 504];
   let errorTerakhir = 'Gagal menghubungi layanan AI.';
   let semuaSibuk = true;
 
-  for (let i = 0; i < daftarModel.length; i++) {
-    const model = daftarModel[i];
-    const t0 = Date.now();
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(geminiKey);
-    const res = UrlFetchApp.fetch(url, {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: promptTeks }] }]
-      }),
-      muteHttpExceptions: true
-    });
+  for (let putaran = 0; putaran < 2; putaran++) {
+    for (let i = 0; i < daftarModel.length; i++) {
+      const model = daftarModel[i];
+      const t0 = Date.now();
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(geminiKey);
+      const res = UrlFetchApp.fetch(url, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({
+          contents: [{ parts: [{ text: promptTeks }] }]
+        }),
+        muteHttpExceptions: true
+      });
 
-    const kode = res.getResponseCode();
-    const bodyText = res.getContentText();
+      const kode = res.getResponseCode();
+      const bodyText = res.getContentText();
 
-    if (kode === 200) {
-      const json = JSON.parse(bodyText);
-      const teksJawaban = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return {
-        model: model,
-        latensi: Date.now() - t0,
-        jawaban: teksJawaban.trim()
-      };
+      if (kode === 200) {
+        const json = JSON.parse(bodyText);
+        const teksJawaban = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        return {
+          model: model,
+          latensi: Date.now() - t0,
+          jawaban: teksJawaban.trim()
+        };
+      }
+
+      if (kode !== 503 && kode !== 429) {
+        semuaSibuk = false;
+      }
+
+      try {
+        const errJson = JSON.parse(bodyText);
+        errorTerakhir = `HTTP ${kode} (${model}): ${errJson?.error?.message || bodyText}`;
+      } catch (e) {
+        errorTerakhir = `HTTP ${kode} (${model})`;
+      }
+
+      if (!kodeBisaFallback.includes(kode)) {
+        throw new Error(errorTerakhir);
+      }
+      Utilities.sleep(300);
     }
-
-    if (kode !== 503 && kode !== 429) {
-      semuaSibuk = false;
-    }
-
-    try {
-      const errJson = JSON.parse(bodyText);
-      errorTerakhir = `HTTP ${kode} (${model}): ${errJson?.error?.message || bodyText}`;
-    } catch (e) {
-      errorTerakhir = `HTTP ${kode} (${model})`;
-    }
-
-    if (!kodeBisaFallback.includes(kode)) {
-      break;
-    }
-    Utilities.sleep(350);
+    Utilities.sleep(1200);
   }
 
   if (semuaSibuk) {
-    throw new Error('Server Gemini AI sedang mengalami lonjakan permintaan sementara (503). Silakan tunggu beberapa detik lalu coba kembali.');
+    throw new Error('Server Gemini AI sedang mengalami lonjakan trafik sementara (503). Silakan klik ulang beberapa detik lagi.');
   }
   throw new Error(errorTerakhir);
 }
@@ -1257,23 +1291,25 @@ function adminUpdateUser(emailUser, targetUserId, aksi, nilaiBaru) {
 
 function adminSimpanBroadcast(emailUser, judul, pesan, aktif) {
   verifikasiAdmin_(emailUser);
+  const { sheetData, colJudul, colPesan, colStatus } = bacaSkemaBroadcast_();
   const statusTeks = aktif ? 'AKTIF' : 'NONAKTIF';
   const judulFinal = aktif ? String(judul || '').trim() : '';
   const pesanFinal = aktif ? String(pesan || '').trim() : '';
 
-  const sheetData = panggilAPI('BACA_SHEET', 'BROADCAST').data || [];
   if (sheetData.length >= 2) {
     panggilAPI('UPDATE_MULTI_SEL', 'BROADCAST', {
       updates: [
-        { baris: 2, kolom: 1, nilai: judulFinal },
-        { baris: 2, kolom: 2, nilai: pesanFinal },
-        { baris: 2, kolom: 3, nilai: statusTeks }
+        { baris: 2, kolom: colJudul + 1, nilai: judulFinal },
+        { baris: 2, kolom: colPesan + 1, nilai: pesanFinal },
+        { baris: 2, kolom: colStatus + 1, nilai: statusTeks }
       ]
     });
   } else {
-    panggilAPI('TAMBAH_BARIS', 'BROADCAST', {
-      dataBaris: [judulFinal, pesanFinal, statusTeks]
-    });
+    const barisBaru = ['', '', ''];
+    barisBaru[colJudul] = judulFinal;
+    barisBaru[colPesan] = pesanFinal;
+    barisBaru[colStatus] = statusTeks;
+    panggilAPI('TAMBAH_BARIS', 'BROADCAST', { dataBaris: barisBaru });
   }
   return {
     sukses: true,

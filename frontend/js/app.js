@@ -2242,19 +2242,52 @@ function setModePomodoro(mode) {
   renderTampilanPomodoro();
 }
 
-function bunyikanNotifLembut_() {
+let pomoAudioCtx = null;
+
+function siapkanAudioPomodoro_() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(528, ctx.currentTime);
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 1.2);
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!pomoAudioCtx) {
+      pomoAudioCtx = new AudioCtx();
+    }
+    if (pomoAudioCtx.state === 'suspended') {
+      pomoAudioCtx.resume();
+    }
+  } catch (e) {}
+}
+
+function bunyikanBelPomodoro5x_() {
+  try {
+    siapkanAudioPomodoro_();
+    if (!pomoAudioCtx) return;
+
+    // Bunyikan 5 kali dentang bel harmonis (0ms, 550ms, 1100ms, 1650ms, 2200ms)
+    for (let i = 0; i < 5; i++) {
+      const waktuMulai = pomoAudioCtx.currentTime + (i * 0.55);
+
+      const oscUtama = pomoAudioCtx.createOscillator();
+      const oscHarmoni = pomoAudioCtx.createOscillator();
+      const gain = pomoAudioCtx.createGain();
+
+      oscUtama.type = 'sine';
+      oscUtama.frequency.setValueAtTime(880, waktuMulai);
+
+      oscHarmoni.type = 'triangle';
+      oscHarmoni.frequency.setValueAtTime(1318.5, waktuMulai);
+
+      gain.gain.setValueAtTime(0.001, waktuMulai);
+      gain.gain.exponentialRampToValueAtTime(0.45, waktuMulai + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, waktuMulai + 0.48);
+
+      oscUtama.connect(gain);
+      oscHarmoni.connect(gain);
+      gain.connect(pomoAudioCtx.destination);
+
+      oscUtama.start(waktuMulai);
+      oscHarmoni.start(waktuMulai);
+      oscUtama.stop(waktuMulai + 0.5);
+      oscHarmoni.stop(waktuMulai + 0.5);
+    }
   } catch (e) {}
 }
 
@@ -2270,6 +2303,9 @@ function togglePomodoro() {
   const btnToggle = document.getElementById('btn-pomodoro-toggle');
   const statusEl = document.getElementById('pomodoro-status');
 
+  // Buka kunci audio browser langsung saat tombol diklik pengguna
+  siapkanAudioPomodoro_();
+
   if (pomoBerjalan) {
     clearInterval(pomoInterval);
     pomoBerjalan = false;
@@ -2278,7 +2314,6 @@ function togglePomodoro() {
     return;
   }
 
-  // Minta izin notifikasi browser saat sesi dimulai
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission().catch(() => {});
   }
@@ -2295,8 +2330,7 @@ function togglePomodoro() {
     } else {
       clearInterval(pomoInterval);
       pomoBerjalan = false;
-      bunyikanNotifLembut_();
-      setTimeout(() => bunyikanNotifLembut_(), 450);
+      bunyikanBelPomodoro5x_();
 
       if (pomoMode === 'fokus') {
         const msg = 'Sesi fokus 25 menit selesai! Saatnya istirahat mata 5 menit.';
@@ -2315,10 +2349,6 @@ function togglePomodoro() {
       }
     }
   }, 1000);
-}
-
-function resetPomodoro() {
-  setModePomodoro(pomoMode);
 }
 
 function pilihMoodHarian(mood, btnEl) {
