@@ -1049,6 +1049,15 @@ function formatJamSheets_(val, defaultJam = '07:00') {
 }
 
 function ambilDaftarModelAktif_(geminiKey) {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('KLK_ACTIVE_GEMINI_MODELS');
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch (e) {}
+  }
+
   const urlList = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(geminiKey);
   const res = UrlFetchApp.fetch(urlList, { muteHttpExceptions: true });
   const kode = res.getResponseCode();
@@ -1069,22 +1078,23 @@ function ambilDaftarModelAktif_(geminiKey) {
   const kandidat = models
     .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
     .map(m => String(m.name || '').replace(/^models\//, ''))
-    .filter(id => id && !/embedding|imagen|veo|tts|aqa|robotics|image|audio|live|customtools/i.test(id));
+    .filter(id => id && !/embedding|imagen|veo|tts|aqa|robotics|image|audio|live|customtools|pro/i.test(id));
 
   const skorModel = (id) => {
-    if (id === 'gemini-2.5-flash') return 1;
-    if (id === 'gemini-2.5-flash-lite') return 2;
-    if (id === 'gemini-2.0-flash') return 3;
-    if (id === 'gemini-2.0-flash-lite') return 4;
+    if (id === 'gemini-2.5-flash-lite') return 1;
+    if (id === 'gemini-2.5-flash') return 2;
+    if (id === 'gemini-2.0-flash-lite') return 3;
+    if (id === 'gemini-2.0-flash') return 4;
     if (/^gemini-.*flash/i.test(id) && !/preview|exp/i.test(id)) return 5;
-    if (/^gemini-.*flash/i.test(id)) return 6;
-    if (/^gemini-/i.test(id)) return 7;
-    if (/^gemma-/i.test(id)) return 8;
-    return 9;
+    return 6;
   };
 
   kandidat.sort((a, b) => skorModel(a) - skorModel(b));
-  return kandidat.slice(0, 6);
+  const topModels = kandidat.slice(0, 3);
+  if (topModels.length > 0) {
+    cache.put('KLK_ACTIVE_GEMINI_MODELS', JSON.stringify(topModels), 21600);
+  }
+  return topModels;
 }
 
 function panggilGeminiDenganFallback_(promptTeks) {
@@ -1095,7 +1105,7 @@ function panggilGeminiDenganFallback_(promptTeks) {
 
   const daftarModel = ambilDaftarModelAktif_(geminiKey);
   if (daftarModel.length === 0) {
-    throw new Error('Tidak ada model generateContent yang aktif untuk GEMINI_API_KEY ini.');
+    throw new Error('Tidak ada model Flash yang aktif untuk GEMINI_API_KEY ini.');
   }
 
   let errorTerakhir = 'Semua model AI sedang sibuk.';
@@ -1104,12 +1114,18 @@ function panggilGeminiDenganFallback_(promptTeks) {
     const model = daftarModel[i];
     const t0 = Date.now();
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(geminiKey);
+
+    const reqPayload = {
+      contents: [{ parts: [{ text: promptTeks }] }]
+    };
+    if (/^gemini-2\.5/i.test(model)) {
+      reqPayload.generationConfig = { thinkingConfig: { thinkingBudget: 0 } };
+    }
+
     const res = UrlFetchApp.fetch(url, {
       method: 'post',
       contentType: 'application/json',
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: promptTeks }] }]
-      }),
+      payload: JSON.stringify(reqPayload),
       muteHttpExceptions: true
     });
 
@@ -1132,8 +1148,6 @@ function panggilGeminiDenganFallback_(promptTeks) {
     } catch (e) {
       errorTerakhir = `HTTP ${kode} (${model})`;
     }
-
-    Utilities.sleep(250);
   }
 
   throw new Error(errorTerakhir);
